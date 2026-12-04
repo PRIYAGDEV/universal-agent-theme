@@ -1548,14 +1548,17 @@
       }
       ${isLight ? `
       .agy-shell [data-main-content-body="true"],
-      .agy-shell [data-testid="agent-response"] :is(p, li, span, code, h1, h2, h3, h4, strong, td, th) {
-        color: ${uiInk};
+      .agy-shell [data-testid="agent-response"] :is(p, li, span, code, h1, h2, h3, h4, strong, td, th),
+      .agy-shell .text-muted-foreground {
+        color: ${uiMutedInk} !important;
       }
       .agy-shell .surface-composer,
-      .agy-shell .surface-composer :is(textarea, input, button, span, div[contenteditable="true"]) {
+      .agy-shell .surface-composer :is(textarea, input, button, span, p, div[contenteditable="true"]) {
         color: ${uiInk} !important;
       }
-      .agy-shell .surface-composer ::placeholder {
+      .agy-shell .surface-composer ::placeholder,
+      .agy-shell .surface-composer [data-placeholder]::before,
+      .agy-shell .surface-composer .text-muted-foreground {
         color: ${uiMutedInk} !important;
         opacity: 0.78 !important;
       }
