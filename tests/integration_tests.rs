@@ -154,7 +154,7 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
     for rel_asset in [
         "assets/red-autumn-ronin-poster.webp",
         "assets/red-autumn-ronin.mp4",
-        "assets/voice/tawa_voice1.mp3",
+        "assets/voice/boot_1.mp3",
     ] {
         assert!(
             compiled.contains(rel_asset),

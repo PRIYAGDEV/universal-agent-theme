@@ -144,10 +144,10 @@ pub fn build_boot_assets(themes_dir: &Path) -> Result<Map<String, Value>> {
     let lazy_candidates = [
         ("starfieldBg", "assets/starfield-boot-bg.jpg"),
         ("agyColorIcon", "assets/agy-icon-color.png"),
-        ("voice1", "assets/voice/tawa_voice1.mp3"),
-        ("voice2", "assets/voice/tawa_voice2.mp3"),
-        ("voice3", "assets/voice/tawa_voice3.mp3"),
-        ("voice4", "assets/voice/tawa_voice4.mp3"),
+        ("voice1", "assets/voice/boot_1.mp3"),
+        ("voice2", "assets/voice/boot_2.mp3"),
+        ("voice3", "assets/voice/boot_3.mp3"),
+        ("voice4", "assets/voice/boot_4.mp3"),
         ("greetingFontVi", "assets/fonts/mali-500-vi.woff2"),
         ("greetingFontLatinExt", "assets/fonts/mali-500-latin-ext.woff2"),
         ("greetingFontLatin", "assets/fonts/mali-500-latin.woff2"),
@@ -369,7 +369,7 @@ mod tests {
         assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
         assert!(compiled.contains("assets/red-autumn-ronin-poster.webp"));
         assert!(compiled.contains("assets/red-autumn-ronin.mp4"));
-        assert!(compiled.contains("assets/voice/tawa_voice1.mp3"));
+        assert!(compiled.contains("assets/voice/boot_1.mp3"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();
         assert_eq!(summaries.len(), 4);
