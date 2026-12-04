@@ -10,6 +10,44 @@
     window.__AGY_LOADED_MODS__ = {};
   }
 
+  function cdpReadAsset(rawPath) {
+    return new Promise((resolve, reject) => {
+      if (typeof window.agyReadAsset !== 'function') {
+        reject(new Error('agyReadAsset unavailable'));
+        return;
+      }
+      const pending = window.__AGY_CDP_PENDING__ || (window.__AGY_CDP_PENDING__ = {});
+      if (!window.__AGY_CDP_RESOLVE__) {
+        window.__AGY_CDP_RESOLVE__ = (id, mime, b64) => {
+          const entry = pending[id];
+          if (!entry) return;
+          delete pending[id];
+          if (!b64) {
+            entry.reject(new Error('Asset not found via CDP'));
+            return;
+          }
+          try {
+            const bin = atob(b64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            const blob = new Blob([arr], { type: mime || 'application/octet-stream' });
+            entry.resolve({ mime, blob, blobUrl: URL.createObjectURL(blob) });
+          } catch (err) {
+            entry.reject(err);
+          }
+        };
+      }
+      const id = 'cdp_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+      pending[id] = { resolve, reject };
+      try {
+        window.agyReadAsset(JSON.stringify({ id, path: String(rawPath || '') }));
+      } catch (err) {
+        delete pending[id];
+        reject(err);
+      }
+    });
+  }
+
   function loadLazyModule(name) {
     const mods = window.__AGY_LOADED_MODS__ || (window.__AGY_LOADED_MODS__ = {});
     const globalKey = `__AGY_LAZY_${name.toUpperCase()}__`;
@@ -22,6 +60,18 @@
     const base = window.__AGY_MEDIA_BASE_URL__
       ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
       : '';
+    const preferCdp = location.protocol !== 'http:' && location.protocol !== 'https:' && typeof window.agyReadAsset === 'function';
+    if (preferCdp) {
+      const p = cdpReadAsset(`engine/${name}.js`)
+        .then((res) => res.blob.text())
+        .then((code) => {
+          (0, eval)(code);
+          mods[name] = true;
+          return window[globalKey];
+        });
+      mods[name] = p;
+      return p;
+    }
     if (!base) {
       return Promise.reject(new Error(`Media server base unavailable for lazy module: ${name}`));
     }
@@ -2124,11 +2174,12 @@
           layer.dataset.rawSrc = video;
           const useBlob = location.protocol !== 'http:' && location.protocol !== 'https:' && /^https?:\/\/127\.0\.0\.1:\d+\//i.test(video);
           if (useBlob) {
-            fetch(video)
-              .then((r) => (r.ok ? r.blob() : null))
-              .then((blob) => {
-                if (!blob || layer.dataset.rawSrc !== video) return;
-                const bUrl = URL.createObjectURL(blob);
+            const loadBlob = typeof window.agyReadAsset === 'function'
+              ? cdpReadAsset(video).then((r) => r.blobUrl)
+              : fetch(video).then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : ''));
+            loadBlob
+              .then((bUrl) => {
+                if (!bUrl || layer.dataset.rawSrc !== video) return;
                 layer.src = bUrl;
                 layer.play().catch(() => {});
               })
@@ -2143,11 +2194,13 @@
           layer.dataset.rawSrc = wallpaper;
           const useBlob = location.protocol !== 'http:' && location.protocol !== 'https:' && /^https?:\/\/127\.0\.0\.1:\d+\//i.test(wallpaper);
           if (useBlob) {
-            fetch(wallpaper)
-              .then((r) => (r.ok ? r.blob() : null))
-              .then((blob) => {
-                if (!blob || layer.dataset.rawSrc !== wallpaper) return;
-                layer.style.backgroundImage = `url("${URL.createObjectURL(blob)}")`;
+            const loadBlob = typeof window.agyReadAsset === 'function'
+              ? cdpReadAsset(wallpaper).then((r) => r.blobUrl)
+              : fetch(wallpaper).then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : ''));
+            loadBlob
+              .then((bUrl) => {
+                if (!bUrl || layer.dataset.rawSrc !== wallpaper) return;
+                layer.style.backgroundImage = `url("${bUrl}")`;
               })
               .catch(() => {});
           } else {
@@ -2167,7 +2220,8 @@
       :root { --agy-accent: ${accent}; }
       html, body { background: transparent !important; background-color: transparent !important; }
       #root, #app, main, [data-testid="app-shell"] { position: relative; z-index: 1; background: transparent !important; background-color: transparent !important; }
-      #root > div, #root > div > div, body > div:not(#agy-generic-bg):not(#agy-generic-scrim):not(#agy-boot-overlay):not(#agy-custom-theme-modal-backdrop) {
+      #root > div, #root > div > div, body > div:not(#agy-generic-bg):not(#agy-generic-scrim):not(#agy-boot-overlay):not(#agy-custom-theme-modal-backdrop),
+      [class*="bg-background"] {
         background-color: transparent !important;
       }
       aside, nav, [role="navigation"] {
