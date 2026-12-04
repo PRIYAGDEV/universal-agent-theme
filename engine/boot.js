@@ -294,7 +294,19 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     if (skipBtn) skipBtn.addEventListener('click', () => finishBoot(true));
 
     window.__AGY_BOOT_PLAYED__ = true;
-    playWarmChord();
+    const customBootAudio = st.bootAudioUrl ? resolveMediaUrl(st.bootAudioUrl) : '';
+    if (customBootAudio) {
+      try {
+        const a = new Audio(customBootAudio);
+        a.volume = Math.max(0, Math.min(1, (Number(st.bgAudioVol ?? 70) || 70) / 100));
+        window.__AGY_BOOT_AUDIO__ = a;
+        a.play().catch(() => playWarmChord());
+      } catch (e) {
+        playWarmChord();
+      }
+    } else {
+      playWarmChord();
+    }
 
     const durationMs = bootStyleMode === 'minimal' ? 1150 : (bootStyleMode === 'custom' && isCustomVideo ? 3600 : 2050);
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {

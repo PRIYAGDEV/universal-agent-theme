@@ -264,6 +264,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-boot-url-apply" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Apply</button>
               </div>
               <div id="agy-boot-media-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bootCustomMedia ? `Custom media: ${escapeHtml(deriveMediaName(st.bootCustomMedia, 'Custom Intro'))}` : 'No custom intro media set (uses selected style).'}</div>
+              <div style="display: flex; align-items: center; gap: 6px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <input id="agy-boot-audio-url-input" type="url" value="${st.bootAudioUrl && /^https?:\/\//i.test(st.bootAudioUrl) ? escapeHtml(st.bootAudioUrl) : ''}" placeholder="Paste intro .mp3/.wav audio link..." style="flex: 1; min-width: 120px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
+                <button id="agy-boot-audio-url-apply" type="button" style="padding: 4px 9px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Apply</button>
+                <label style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                  Upload MP3
+                  <input id="agy-boot-audio-upload" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" style="display: none;" />
+                </label>
+                <button id="agy-boot-audio-clear" type="button" style="padding: 4px 7px; border-radius: 7px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 11.5px; cursor: pointer;">✕</button>
+              </div>
+              <div id="agy-boot-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bootAudioUrl ? `Intro audio: ${escapeHtml(deriveMediaName(st.bootAudioUrl, 'Intro MP3'))}` : 'Default: warm chord (or upload/paste an MP3 for opening audio).'}</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -1114,7 +1124,47 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       bootMediaClear.addEventListener('click', () => {
         applyTheme({ bootCustomMedia: '', bootStyle: 'glass' });
         if (bootStyleSel) bootStyleSel.value = 'glass';
-        if (bootMediaLabel) bootMediaLabel.textContent = 'No custom intro media uploaded (uses selected style).';
+        if (bootMediaLabel) bootMediaLabel.textContent = 'No custom intro media set (uses selected style).';
+      });
+    }
+
+    const bootAudioUrlInput = container.querySelector('#agy-boot-audio-url-input');
+    const bootAudioUrlApply = container.querySelector('#agy-boot-audio-url-apply');
+    const bootAudioUpload = container.querySelector('#agy-boot-audio-upload');
+    const bootAudioClear = container.querySelector('#agy-boot-audio-clear');
+    const bootAudioLabel = container.querySelector('#agy-boot-audio-label');
+    if (bootAudioUrlApply && bootAudioUrlInput) {
+      const applyBootAudioUrl = () => {
+        const raw = (bootAudioUrlInput.value || '').trim();
+        if (!raw) return;
+        applyTheme({ bootAudioUrl: raw, bootIntro: true });
+        if (bootToggle) bootToggle.checked = true;
+        if (bootAudioLabel) bootAudioLabel.textContent = `Intro audio: ${deriveMediaName(raw, 'Linked MP3')}`;
+        if (uploadStatus) uploadStatus.textContent = 'Set opening animation audio link!';
+      };
+      bootAudioUrlApply.addEventListener('click', applyBootAudioUrl);
+      bootAudioUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyBootAudioUrl(); } });
+    }
+    if (bootAudioUpload) {
+      bootAudioUpload.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (uploadStatus) uploadStatus.textContent = 'Uploading intro MP3...';
+        const uploaded = await uploadMediaToServer(file, 'intro_audio.mp3');
+        let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
+        if (!mediaUrl) mediaUrl = URL.createObjectURL(file);
+        bootAudioUpload.value = '';
+        applyTheme({ bootAudioUrl: mediaUrl, bootIntro: true });
+        if (bootToggle) bootToggle.checked = true;
+        if (bootAudioLabel) bootAudioLabel.textContent = `Intro audio: ${file.name}`;
+        if (uploadStatus) uploadStatus.textContent = 'Saved opening animation MP3!';
+      });
+    }
+    if (bootAudioClear) {
+      bootAudioClear.addEventListener('click', () => {
+        applyTheme({ bootAudioUrl: '' });
+        if (bootAudioUrlInput) bootAudioUrlInput.value = '';
+        if (bootAudioLabel) bootAudioLabel.textContent = 'Default: warm chord (or upload/paste an MP3 for opening audio).';
       });
     }
 

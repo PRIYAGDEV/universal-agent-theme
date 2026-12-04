@@ -72,6 +72,7 @@
   const STORAGE_BOOT_INTRO = 'agy_boot_intro_v3';
   const STORAGE_BOOT_STYLE = 'agy_boot_style_v3';
   const STORAGE_BOOT_CUSTOM_MEDIA = 'agy_boot_custom_media_v3';
+  const STORAGE_BOOT_AUDIO_URL = 'agy_boot_audio_url_v3';
   const STORAGE_BG_AUDIO_ENABLED = 'agy_bg_audio_enabled_v3';
   const STORAGE_BG_AUDIO_URL = 'agy_bg_audio_url_v3';
   const STORAGE_BG_AUDIO_VOL = 'agy_bg_audio_vol_v3';
@@ -374,6 +375,7 @@
       : (init.bootIntro !== undefined ? init.bootIntro : true);
     const bootStyle = localStorage.getItem(STORAGE_BOOT_STYLE) ?? init.bootStyle ?? 'glass';
     const bootCustomMedia = localStorage.getItem(STORAGE_BOOT_CUSTOM_MEDIA) ?? init.bootCustomMedia ?? '';
+    const bootAudioUrl = localStorage.getItem(STORAGE_BOOT_AUDIO_URL) ?? init.bootAudioUrl ?? '';
     const bgAudioEnabled = localStorage.getItem(STORAGE_BG_AUDIO_ENABLED) !== null
       ? localStorage.getItem(STORAGE_BG_AUDIO_ENABLED) === 'true'
       : Boolean(init.bgAudioEnabled);
@@ -401,7 +403,7 @@
       customWp, customVideo, savedImages, savedVideos,
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      bootIntro, bootStyle, bootCustomMedia, bgAudioEnabled, bgAudioUrl, bgAudioVol,
+      bootIntro, bootStyle, bootCustomMedia, bootAudioUrl, bgAudioEnabled, bgAudioUrl, bgAudioVol,
       bgAudioStart, bgAudioEnd,
       sketchReveal, tawaGreeting
     };
@@ -1089,6 +1091,9 @@
       }
       if (overrides.bootCustomMedia !== undefined) {
         localStorage.setItem(STORAGE_BOOT_CUSTOM_MEDIA, String(st.bootCustomMedia));
+      }
+      if (overrides.bootAudioUrl !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_AUDIO_URL, String(st.bootAudioUrl));
       }
       if (overrides.bgAudioEnabled !== undefined) {
         localStorage.setItem(STORAGE_BG_AUDIO_ENABLED, String(st.bgAudioEnabled));
