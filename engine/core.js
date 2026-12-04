@@ -340,7 +340,7 @@
     const rawBubble = localStorage.getItem(STORAGE_BUBBLE) || init.bubbleName || themeName;
     const bubbleName = THEMES[rawBubble] ? rawBubble : themeName;
     const inputStyle = localStorage.getItem(STORAGE_INPUT) || init.inputStyle || 'sync';
-    const dimming = parseInt(localStorage.getItem(STORAGE_DIMMING) || (init.dimming !== undefined ? init.dimming : '69'), 10);
+    const dimming = parseInt(localStorage.getItem(STORAGE_DIMMING) || (init.dimming !== undefined ? init.dimming : '38'), 10);
     const wpEnabled = localStorage.getItem(STORAGE_WP_ENABLED) !== null
       ? localStorage.getItem(STORAGE_WP_ENABLED) !== 'false'
       : (init.wpEnabled !== undefined ? init.wpEnabled : true);
@@ -1167,9 +1167,10 @@
       document.head.appendChild(styleEl);
     }
 
-    const overlayAlpha = mainTheme.clearBackdrop
+    const rawOverlayAlpha = mainTheme.clearBackdrop
       ? Math.min(0.92, Math.max(0.0, ((st.dimming - 10) / 82) * 0.85))
       : Math.min(0.92, Math.max(0.12, (st.dimming / 100) * 0.78));
+    const overlayAlpha = mainTheme.isLight ? Math.min(0.38, rawOverlayAlpha * 0.52) : rawOverlayAlpha;
     const overlayRgb = mainTheme.overlayRgb || '10, 7, 6';
     const bgPosition = mainTheme.bgPosition || 'center center';
     const secondaryGlowStop = mainTheme.secondaryGlow
