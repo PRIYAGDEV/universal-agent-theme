@@ -289,7 +289,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <span style="font-size: 11.5px; color: #a1a1aa;">From (s)</span>
                 <input id="agy-bg-audio-start" type="number" min="0" step="0.5" value="${st.bgAudioStart ?? 0}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
                 <span style="font-size: 11.5px; color: #a1a1aa;">To (s)</span>
-                <input id="agy-bg-audio-end" type="number" min="0" step="0.5" value="${st.bgAudioEnd ?? 4}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
+                <input id="agy-bg-audio-end" type="number" min="0" step="0.5" value="${st.bgAudioEnd ?? 10}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
               </div>
               <div style="display: flex; align-items: center; gap: 6px;">
                 <input id="agy-bg-audio-url-input" type="url" value="${st.bgAudioUrl && /^https?:\/\//i.test(st.bgAudioUrl) ? escapeHtml(st.bgAudioUrl) : ''}" placeholder="Paste audio link (https://...mp3/.ogg/.wav)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />

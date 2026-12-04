@@ -389,7 +389,7 @@
     const rawBgEnd = localStorage.getItem(STORAGE_BG_AUDIO_END) ?? init.bgAudioEnd;
     const bgAudioEnd = rawBgEnd !== undefined && rawBgEnd !== null && rawBgEnd !== ''
       ? Math.max(0, parseFloat(rawBgEnd) || 0)
-      : 4;
+      : 10;
     const sketchReveal = localStorage.getItem(STORAGE_SKETCH_REVEAL) !== null
       ? localStorage.getItem(STORAGE_SKETCH_REVEAL) !== 'false'
       : (init.sketchReveal !== undefined ? init.sketchReveal : true);
@@ -2501,7 +2501,7 @@
       window.__AGY_TASK_AUDIO__ = audio;
       const sSec = Math.max(0, Number(startSec) || 0);
       const eSec = Math.max(0, Number(endSec) || 0);
-      const maxDurationMs = eSec > sSec ? (eSec - sSec) * 1000 : 4000;
+      const maxDurationMs = eSec > sSec ? (eSec - sSec) * 1000 : 10000;
       let capTimer = 0;
       const cleanup = () => {
         if (capTimer) {
