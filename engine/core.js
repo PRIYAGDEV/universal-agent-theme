@@ -1976,7 +1976,25 @@
         }
       }
     }
-    if (!customSpan) return;
+    if (!customSpan) {
+      // Universal fallback for Cursor, VS Code, Windsurf, Claude Desktop & compact views
+      if (!document.body) return;
+      const btn = document.createElement('button');
+      btn.id = 'agy-custom-theme-sidebar-btn';
+      btn.type = 'button';
+      btn.title = 'Open Universal Agent Theme Studio (Alt+Shift+T)';
+      btn.style.cssText = 'position:fixed;left:12px;bottom:14px;z-index:2147483000;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9999px;background:rgba(15,15,20,0.82);border:1px solid rgba(255,255,255,0.18);color:#f4f4f5;font-size:12px;font-weight:500;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.45);user-select:none;';
+      btn.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+        <span>Custom theme</span>
+      `;
+      document.body.appendChild(btn);
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.__ANTIGRAVITY_OPEN_THEME_MODAL__();
+      });
+      return;
+    }
 
     const row = customSpan.closest('a, button, div[role="button"], .group\\/headerbtn') || customSpan.parentElement;
     if (!row || !row.parentNode) return;
