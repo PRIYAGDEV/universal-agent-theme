@@ -73,6 +73,8 @@
   const STORAGE_BOOT_STYLE = 'agy_boot_style_v3';
   const STORAGE_BOOT_CUSTOM_MEDIA = 'agy_boot_custom_media_v3';
   const STORAGE_BOOT_AUDIO_URL = 'agy_boot_audio_url_v3';
+  const STORAGE_BOOT_AUDIO_START = 'agy_boot_audio_start_v3';
+  const STORAGE_BOOT_AUDIO_END = 'agy_boot_audio_end_v3';
   const STORAGE_BG_AUDIO_ENABLED = 'agy_bg_audio_enabled_v3';
   const STORAGE_BG_AUDIO_URL = 'agy_bg_audio_url_v3';
   const STORAGE_BG_AUDIO_VOL = 'agy_bg_audio_vol_v3';
@@ -376,6 +378,14 @@
     const bootStyle = localStorage.getItem(STORAGE_BOOT_STYLE) ?? init.bootStyle ?? 'glass';
     const bootCustomMedia = localStorage.getItem(STORAGE_BOOT_CUSTOM_MEDIA) ?? init.bootCustomMedia ?? '';
     const bootAudioUrl = localStorage.getItem(STORAGE_BOOT_AUDIO_URL) ?? init.bootAudioUrl ?? '';
+    const rawBootStart = localStorage.getItem(STORAGE_BOOT_AUDIO_START) ?? init.bootAudioStart;
+    const bootAudioStart = rawBootStart !== undefined && rawBootStart !== null && rawBootStart !== ''
+      ? Math.max(0, parseFloat(rawBootStart) || 0)
+      : 0;
+    const rawBootEnd = localStorage.getItem(STORAGE_BOOT_AUDIO_END) ?? init.bootAudioEnd;
+    const bootAudioEnd = rawBootEnd !== undefined && rawBootEnd !== null && rawBootEnd !== ''
+      ? Math.max(0, parseFloat(rawBootEnd) || 0)
+      : 4;
     const bgAudioEnabled = localStorage.getItem(STORAGE_BG_AUDIO_ENABLED) !== null
       ? localStorage.getItem(STORAGE_BG_AUDIO_ENABLED) === 'true'
       : Boolean(init.bgAudioEnabled);
@@ -403,7 +413,7 @@
       customWp, customVideo, savedImages, savedVideos,
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      bootIntro, bootStyle, bootCustomMedia, bootAudioUrl, bgAudioEnabled, bgAudioUrl, bgAudioVol,
+      bootIntro, bootStyle, bootCustomMedia, bootAudioUrl, bootAudioStart, bootAudioEnd, bgAudioEnabled, bgAudioUrl, bgAudioVol,
       bgAudioStart, bgAudioEnd,
       sketchReveal, tawaGreeting
     };
@@ -1094,6 +1104,12 @@
       }
       if (overrides.bootAudioUrl !== undefined) {
         localStorage.setItem(STORAGE_BOOT_AUDIO_URL, String(st.bootAudioUrl));
+      }
+      if (overrides.bootAudioStart !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_AUDIO_START, String(st.bootAudioStart));
+      }
+      if (overrides.bootAudioEnd !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_AUDIO_END, String(st.bootAudioEnd));
       }
       if (overrides.bgAudioEnabled !== undefined) {
         localStorage.setItem(STORAGE_BG_AUDIO_ENABLED, String(st.bgAudioEnabled));

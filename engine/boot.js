@@ -300,7 +300,25 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         const a = new Audio(customBootAudio);
         a.volume = Math.max(0, Math.min(1, (Number(st.bgAudioVol ?? 70) || 70) / 100));
         window.__AGY_BOOT_AUDIO__ = a;
-        a.play().catch(() => playWarmChord());
+        const bStart = Math.max(0, Number(st.bootAudioStart) || 0);
+        const bEnd = Math.max(0, Number(st.bootAudioEnd) || 0);
+        const startBootAudio = () => {
+          if (bStart > 0) {
+            try { a.currentTime = bStart; } catch (e) {}
+          }
+          if (bEnd > bStart) {
+            a.addEventListener('timeupdate', () => {
+              if (a.currentTime >= bEnd) { try { a.pause(); } catch (e) {} }
+            });
+          }
+          a.play().catch(() => playWarmChord());
+        };
+        if (bStart > 0) {
+          a.addEventListener('loadedmetadata', startBootAudio, { once: true });
+          a.load();
+        } else {
+          startBootAudio();
+        }
       } catch (e) {
         playWarmChord();
       }

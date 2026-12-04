@@ -274,6 +274,23 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-boot-audio-clear" type="button" style="padding: 4px 7px; border-radius: 7px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 11.5px; cursor: pointer;">✕</button>
               </div>
               <div id="agy-boot-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bootAudioUrl ? `Intro audio: ${escapeHtml(deriveMediaName(st.bootAudioUrl, 'Intro MP3'))}` : 'Default: warm chord (or upload/paste an MP3 for opening audio).'}</div>
+              <div id="agy-boot-trimmer" style="display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 7px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.06);">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #a1a1aa;">
+                  <span>Intro Audio Timeline</span>
+                  <span id="agy-boot-trim-readout" style="font-family: monospace; color: #fde68a;">${(st.bootAudioStart ?? 0).toFixed(1)}s → ${(st.bootAudioEnd ?? 4).toFixed(1)}s</span>
+                </div>
+                <div style="position: relative; height: 18px; background: rgba(255,255,255,0.06); border-radius: 5px; overflow: hidden;">
+                  <div id="agy-boot-trim-bar" style="position: absolute; top: 0; bottom: 0; left: 0%; width: 25%; background: ${mainTheme.primary}55; border-left: 2px solid ${mainTheme.primary}; border-right: 2px solid ${mainTheme.secondary}; pointer-events: none;"></div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: #a1a1aa;">
+                  <span>In</span>
+                  <input id="agy-boot-audio-start-range" type="range" min="0" max="60" step="0.5" value="${st.bootAudioStart ?? 0}" style="flex: 1; accent-color: ${mainTheme.primary}; cursor: pointer; height: 4px;" />
+                  <input id="agy-boot-audio-start" type="number" min="0" step="0.5" value="${st.bootAudioStart ?? 0}" style="width: 50px; background: rgba(0,0,0,0.4); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 5px; padding: 2px 4px; font-size: 11px;" />
+                  <span>Out</span>
+                  <input id="agy-boot-audio-end-range" type="range" min="0" max="60" step="0.5" value="${st.bootAudioEnd ?? 4}" style="flex: 1; accent-color: ${mainTheme.secondary}; cursor: pointer; height: 4px;" />
+                  <input id="agy-boot-audio-end" type="number" min="0" step="0.5" value="${st.bootAudioEnd ?? 4}" style="width: 50px; background: rgba(0,0,0,0.4); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 5px; padding: 2px 4px; font-size: 11px;" />
+                </div>
+              </div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -295,11 +312,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-bg-audio-vol" type="range" min="0" max="100" value="${st.bgAudioVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-bg-audio-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bgAudioVol}%</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 11.5px; color: #a1a1aa;">From (s)</span>
-                <input id="agy-bg-audio-start" type="number" min="0" step="0.5" value="${st.bgAudioStart ?? 0}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
-                <span style="font-size: 11.5px; color: #a1a1aa;">To (s)</span>
-                <input id="agy-bg-audio-end" type="number" min="0" step="0.5" value="${st.bgAudioEnd ?? 10}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
+              <div id="agy-bg-trimmer" style="display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 7px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.06);">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #a1a1aa;">
+                  <span>Reply Audio Timeline</span>
+                  <span id="agy-bg-trim-readout" style="font-family: monospace; color: #fde68a;">${(st.bgAudioStart ?? 0).toFixed(1)}s → ${(st.bgAudioEnd ?? 10).toFixed(1)}s</span>
+                </div>
+                <div style="position: relative; height: 18px; background: rgba(255,255,255,0.06); border-radius: 5px; overflow: hidden;">
+                  <div id="agy-bg-trim-bar" style="position: absolute; top: 0; bottom: 0; left: 0%; width: 25%; background: ${mainTheme.primary}55; border-left: 2px solid ${mainTheme.primary}; border-right: 2px solid ${mainTheme.secondary}; pointer-events: none;"></div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: #a1a1aa;">
+                  <span>In</span>
+                  <input id="agy-bg-audio-start-range" type="range" min="0" max="120" step="0.5" value="${st.bgAudioStart ?? 0}" style="flex: 1; accent-color: ${mainTheme.primary}; cursor: pointer; height: 4px;" />
+                  <input id="agy-bg-audio-start" type="number" min="0" step="0.5" value="${st.bgAudioStart ?? 0}" style="width: 50px; background: rgba(0,0,0,0.4); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 5px; padding: 2px 4px; font-size: 11px;" />
+                  <span>Out</span>
+                  <input id="agy-bg-audio-end-range" type="range" min="0" max="120" step="0.5" value="${st.bgAudioEnd ?? 10}" style="flex: 1; accent-color: ${mainTheme.secondary}; cursor: pointer; height: 4px;" />
+                  <input id="agy-bg-audio-end" type="number" min="0" step="0.5" value="${st.bgAudioEnd ?? 10}" style="width: 50px; background: rgba(0,0,0,0.4); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 5px; padding: 2px 4px; font-size: 11px;" />
+                </div>
               </div>
               <div style="display: flex; align-items: center; gap: 6px;">
                 <input id="agy-bg-audio-url-input" type="url" value="${st.bgAudioUrl && /^https?:\/\//i.test(st.bgAudioUrl) ? escapeHtml(st.bgAudioUrl) : ''}" placeholder="Paste audio link (https://...mp3/.ogg/.wav)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
@@ -1179,23 +1207,91 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const bgAudioVol = container.querySelector('#agy-bg-audio-vol');
     const bgAudioVolVal = container.querySelector('#agy-bg-audio-vol-val');
     const bgAudioLabel = container.querySelector('#agy-bg-audio-label');
+    function bindTimelineTrimmer(opts) {
+      const { startRange, endRange, startNum, endNum, barEl, readoutEl, startKey, endKey, defaultMax, mediaUrl } = opts;
+      let maxDur = defaultMax;
+      const syncVisual = (s, e) => {
+        const span = Math.max(1, maxDur);
+        const leftPct = Math.max(0, Math.min(100, (s / span) * 100));
+        const rightPct = Math.max(leftPct, Math.min(100, (e / span) * 100));
+        if (barEl) {
+          barEl.style.left = `${leftPct}%`;
+          barEl.style.width = `${Math.max(1, rightPct - leftPct)}%`;
+        }
+        if (readoutEl) {
+          const dur = Math.max(0, e - s);
+          readoutEl.textContent = `${s.toFixed(1)}s → ${e.toFixed(1)}s (${dur.toFixed(1)}s / ${maxDur.toFixed(0)}s)`;
+        }
+      };
+      const probeDuration = (raw) => {
+        if (!raw) return;
+        const resolved = resolveMediaUrl(raw);
+        if (!resolved) return;
+        const probe = new Audio(resolved);
+        probe.addEventListener('loadedmetadata', () => {
+          if (Number.isFinite(probe.duration) && probe.duration > 0) {
+            maxDur = Math.ceil(probe.duration * 2) / 2;
+            if (startRange) startRange.max = String(maxDur);
+            if (endRange) endRange.max = String(maxDur);
+            syncVisual(parseFloat(startNum?.value || '0') || 0, parseFloat(endNum?.value || '0') || 0);
+          }
+        }, { once: true });
+      };
+      probeDuration(mediaUrl);
+      const curS = parseFloat(startNum?.value || '0') || 0;
+      const curE = parseFloat(endNum?.value || '0') || 0;
+      syncVisual(curS, curE);
+
+      const updatePair = (sVal, eVal, save) => {
+        const s = Math.max(0, Number(sVal) || 0);
+        const e = Math.max(s, Number(eVal) || 0);
+        if (startRange) startRange.value = String(s);
+        if (startNum) startNum.value = String(s);
+        if (endRange) endRange.value = String(e);
+        if (endNum) endNum.value = String(e);
+        syncVisual(s, e);
+        if (save) applyTheme({ [startKey]: s, [endKey]: e });
+      };
+      if (startRange) startRange.addEventListener('input', () => updatePair(startRange.value, endNum?.value, false));
+      if (startRange) startRange.addEventListener('change', () => updatePair(startRange.value, endNum?.value, true));
+      if (endRange) endRange.addEventListener('input', () => updatePair(startNum?.value, endRange.value, false));
+      if (endRange) endRange.addEventListener('change', () => updatePair(startNum?.value, endRange.value, true));
+      if (startNum) startNum.addEventListener('change', () => updatePair(startNum.value, endNum?.value, true));
+      if (endNum) endNum.addEventListener('change', () => updatePair(startNum?.value, endNum.value, true));
+      return { probeDuration };
+    }
+
+    const bootTrimmer = bindTimelineTrimmer({
+      startRange: container.querySelector('#agy-boot-audio-start-range'),
+      endRange: container.querySelector('#agy-boot-audio-end-range'),
+      startNum: container.querySelector('#agy-boot-audio-start'),
+      endNum: container.querySelector('#agy-boot-audio-end'),
+      barEl: container.querySelector('#agy-boot-trim-bar'),
+      readoutEl: container.querySelector('#agy-boot-trim-readout'),
+      startKey: 'bootAudioStart',
+      endKey: 'bootAudioEnd',
+      defaultMax: 60,
+      mediaUrl: st.bootAudioUrl,
+    });
+
+    const bgTrimmer = bindTimelineTrimmer({
+      startRange: container.querySelector('#agy-bg-audio-start-range'),
+      endRange: container.querySelector('#agy-bg-audio-end-range'),
+      startNum: bgAudioStart,
+      endNum: bgAudioEnd,
+      barEl: container.querySelector('#agy-bg-trim-bar'),
+      readoutEl: container.querySelector('#agy-bg-trim-readout'),
+      startKey: 'bgAudioStart',
+      endKey: 'bgAudioEnd',
+      defaultMax: 120,
+      mediaUrl: st.bgAudioUrl,
+    });
+
     if (bgAudioTest) {
       bgAudioTest.addEventListener('click', () => {
         if (typeof window.__ANTIGRAVITY_TEST_REPLY_AUDIO__ === 'function') {
           window.__ANTIGRAVITY_TEST_REPLY_AUDIO__();
         }
-      });
-    }
-    if (bgAudioStart) {
-      bgAudioStart.addEventListener('change', (e) => {
-        const val = Math.max(0, parseFloat(e.target.value) || 0);
-        applyTheme({ bgAudioStart: val });
-      });
-    }
-    if (bgAudioEnd) {
-      bgAudioEnd.addEventListener('change', (e) => {
-        const val = Math.max(0, parseFloat(e.target.value) || 0);
-        applyTheme({ bgAudioEnd: val });
       });
     }
     if (bgAudioUrlApply && bgAudioUrlInput) {
