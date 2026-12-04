@@ -2623,7 +2623,6 @@
       if (now - taskVoiceState.userCancelledAt < 1800) return;
       if (!curShell.querySelector('[data-testid="agent-response"]')) return;
       playAgentReplyAudio();
-      playRandomTaskVoice(false);
     }, 450);
   }
 
