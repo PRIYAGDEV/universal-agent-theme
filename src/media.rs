@@ -385,6 +385,8 @@ const ALLOWED_APP_SCHEMES: &[&str] = &[
     "trae://",
     "antigravity://",
     "claude://",
+    "lechat://",
+    "app://",
 ];
 
 fn is_allowed_origin(origin: &str) -> bool {

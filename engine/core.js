@@ -2120,12 +2120,40 @@
           window.__AGY_GENERIC_SIG__ = '';
           return applyGenericHostSkin(st);
         }
-        if (layer.src !== video) {
-          layer.src = video;
-          layer.play().catch(() => {});
+        if (layer.dataset.rawSrc !== video) {
+          layer.dataset.rawSrc = video;
+          const useBlob = location.protocol !== 'http:' && location.protocol !== 'https:' && /^https?:\/\/127\.0\.0\.1:\d+\//i.test(video);
+          if (useBlob) {
+            fetch(video)
+              .then((r) => (r.ok ? r.blob() : null))
+              .then((blob) => {
+                if (!blob || layer.dataset.rawSrc !== video) return;
+                const bUrl = URL.createObjectURL(blob);
+                layer.src = bUrl;
+                layer.play().catch(() => {});
+              })
+              .catch(() => {});
+          } else {
+            layer.src = video;
+            layer.play().catch(() => {});
+          }
         }
       } else {
-        layer.style.backgroundImage = `url("${wallpaper}")`;
+        if (layer.dataset.rawSrc !== wallpaper) {
+          layer.dataset.rawSrc = wallpaper;
+          const useBlob = location.protocol !== 'http:' && location.protocol !== 'https:' && /^https?:\/\/127\.0\.0\.1:\d+\//i.test(wallpaper);
+          if (useBlob) {
+            fetch(wallpaper)
+              .then((r) => (r.ok ? r.blob() : null))
+              .then((blob) => {
+                if (!blob || layer.dataset.rawSrc !== wallpaper) return;
+                layer.style.backgroundImage = `url("${URL.createObjectURL(blob)}")`;
+              })
+              .catch(() => {});
+          } else {
+            layer.style.backgroundImage = `url("${wallpaper}")`;
+          }
+        }
       }
     }
 
