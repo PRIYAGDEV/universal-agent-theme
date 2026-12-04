@@ -2474,7 +2474,7 @@
     }
   }
 
-  function playOneShotTaskAudio(rawUrl, volPercent = 85) {
+  function playOneShotTaskAudio(rawUrl, volPercent = 85, maxDurationMs = 4000) {
     const resolved = resolveMediaUrl(rawUrl);
     if (!resolved) return;
     stopTaskAudio();
@@ -2482,7 +2482,12 @@
       const audio = new Audio(resolved);
       audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
       window.__AGY_TASK_AUDIO__ = audio;
+      let capTimer = 0;
       const cleanup = () => {
+        if (capTimer) {
+          clearTimeout(capTimer);
+          capTimer = 0;
+        }
         try {
           audio.pause();
           audio.removeAttribute('src');
@@ -2494,6 +2499,9 @@
       };
       audio.addEventListener('ended', cleanup, { once: true });
       audio.addEventListener('error', cleanup, { once: true });
+      if (maxDurationMs > 0) {
+        capTimer = setTimeout(cleanup, maxDurationMs);
+      }
       audio.play().catch(cleanup);
     } catch (e) {}
   }
