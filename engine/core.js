@@ -2150,7 +2150,7 @@
   }
 
   function injectMainSidebarButton() {
-    if (document.getElementById('agy-custom-theme-sidebar-btn')) return;
+    const existingBtn = document.getElementById('agy-custom-theme-sidebar-btn');
 
     const navRoot = document.querySelector('[data-testid="sidebar-navigation-items"]');
     let customSpan = null;
@@ -2167,11 +2167,19 @@
         }
       }
     }
+    if (existingBtn) {
+      if (existingBtn.dataset.agyFallback === '1' && customSpan) {
+        existingBtn.remove();
+      } else {
+        return;
+      }
+    }
     if (!customSpan) {
       // Universal fallback for Cursor, VS Code, Windsurf, Claude Desktop & compact views
       if (!document.body) return;
       const btn = document.createElement('button');
       btn.id = 'agy-custom-theme-sidebar-btn';
+      btn.dataset.agyFallback = '1';
       btn.type = 'button';
       btn.title = 'Open Universal Agent Theme Studio (Alt+Shift+T)';
       btn.style.cssText = 'position:fixed;left:12px;bottom:14px;z-index:2147483000;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9999px;background:rgba(15,15,20,0.82);border:1px solid rgba(255,255,255,0.18);color:#f4f4f5;font-size:12px;font-weight:500;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.45);user-select:none;';
@@ -2756,7 +2764,8 @@
       taskVoiceState.userCancelledAt = Date.now();
     }
   }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
-  window.addEventListener('load', () => scheduleTitleBarSync(), { signal: window.__AGY_SCROLL_AC__.signal });
+  window.addEventListener('DOMContentLoaded', () => tick(true), { signal: window.__AGY_SCROLL_AC__.signal });
+  window.addEventListener('load', () => { scheduleTitleBarSync(); tick(true); }, { signal: window.__AGY_SCROLL_AC__.signal });
   window.addEventListener('focus', () => syncTitleBarOverlay(), { signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('visibilitychange', () => {
     const vid = document.getElementById('agy-live-bg-video');
@@ -2819,6 +2828,8 @@
     });
   }
   tick(true);
+  setTimeout(() => tick(true), 1200);
+  setTimeout(() => tick(true), 3000);
 
   return 'Antigravity Custom Theme Engine Ready!';
 })();
