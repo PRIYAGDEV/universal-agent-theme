@@ -172,6 +172,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </button>
             </div>
           </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <input id="agy-wp-url-input" type="url" placeholder="Paste background image or video link (https://...mp4, .webp, .gif, .png)" style="flex: 1; min-width: 240px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 6px 10px; font-size: 12px;" />
+            <button id="agy-wp-url-apply" type="button" style="padding: 6px 12px; border-radius: 8px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer; white-space: nowrap;">Apply Link</button>
+          </div>
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
@@ -255,7 +259,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <option value="custom" ${st.bootStyle === 'custom' ? 'selected' : ''}>Custom Video / GIF / Image</option>
                 </select>
               </div>
-              <div id="agy-boot-media-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bootCustomMedia ? `Custom media: ${escapeHtml(deriveMediaName(st.bootCustomMedia, 'Custom Intro'))}` : 'No custom intro media uploaded (uses selected style).'}</div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <input id="agy-boot-url-input" type="url" value="${st.bootCustomMedia && /^https?:\/\//i.test(st.bootCustomMedia) ? escapeHtml(st.bootCustomMedia) : ''}" placeholder="Paste intro video/GIF/image link (https://...)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
+                <button id="agy-boot-url-apply" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Apply</button>
+              </div>
+              <div id="agy-boot-media-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bootCustomMedia ? `Custom media: ${escapeHtml(deriveMediaName(st.bootCustomMedia, 'Custom Intro'))}` : 'No custom intro media set (uses selected style).'}</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -276,7 +284,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-bg-audio-vol" type="range" min="0" max="100" value="${st.bgAudioVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-bg-audio-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bgAudioVol}%</span>
               </div>
-              <div id="agy-bg-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bgAudioUrl ? `Looping: ${escapeHtml(deriveMediaName(st.bgAudioUrl, 'Background Audio'))}` : 'Upload any .mp3/.wav/.ogg/.m4a to loop continuously while active.'}</div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <input id="agy-bg-audio-url-input" type="url" value="${st.bgAudioUrl && /^https?:\/\//i.test(st.bgAudioUrl) ? escapeHtml(st.bgAudioUrl) : ''}" placeholder="Paste continuous audio link (https://...mp3/.ogg/.wav)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
+                <button id="agy-bg-audio-url-apply" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Apply</button>
+              </div>
+              <div id="agy-bg-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bgAudioUrl ? `Looping: ${escapeHtml(deriveMediaName(st.bgAudioUrl, 'Background Audio'))}` : 'Paste an audio link or upload .mp3/.wav/.ogg/.m4a to loop continuously.'}</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -661,6 +673,33 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }
     }
 
+    const wpUrlInput = container.querySelector('#agy-wp-url-input');
+    const wpUrlApply = container.querySelector('#agy-wp-url-apply');
+    if (wpUrlApply && wpUrlInput) {
+      const applyBgUrl = () => {
+        const raw = (wpUrlInput.value || '').trim();
+        if (!raw) return;
+        const isVideo = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(raw) || /motionbgs\.com\/dl\//i.test(raw);
+        const kind = isVideo ? 'video' : 'image';
+        const displayName = deriveMediaName(raw, isVideo ? 'Linked Video' : 'Linked Image');
+        const nextList = upsertSavedMedia(kind, { url: raw, name: displayName, addedAt: Date.now() });
+        if (isVideo) {
+          applyTheme({ wpMode: 'video', customVideo: raw, savedVideos: nextList, wpEnabled: true });
+          syncModeButtons('video');
+          if (uploadStatus) uploadStatus.textContent = 'Applied background video link!';
+        } else {
+          applyTheme({ wpMode: 'image', customWp: raw, savedImages: nextList, wpEnabled: true });
+          syncModeButtons('image');
+          if (uploadStatus) uploadStatus.textContent = 'Applied background image link!';
+        }
+        if (wpToggle) wpToggle.checked = true;
+        renderPresetsSection();
+        triggerRevealOnReady(kind);
+      };
+      wpUrlApply.addEventListener('click', applyBgUrl);
+      wpUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyBgUrl(); } });
+    }
+
     const wpUpload = container.querySelector('#agy-wp-upload');
     wpUpload.addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -1039,9 +1078,24 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     const bootStyleSel = container.querySelector('#agy-boot-style-select');
+    const bootUrlInput = container.querySelector('#agy-boot-url-input');
+    const bootUrlApply = container.querySelector('#agy-boot-url-apply');
     const bootMediaUpload = container.querySelector('#agy-boot-media-upload');
     const bootMediaClear = container.querySelector('#agy-boot-media-clear');
     const bootMediaLabel = container.querySelector('#agy-boot-media-label');
+    if (bootUrlApply && bootUrlInput) {
+      const applyIntroUrl = () => {
+        const raw = (bootUrlInput.value || '').trim();
+        if (!raw) return;
+        applyTheme({ bootCustomMedia: raw, bootStyle: 'custom', bootIntro: true });
+        if (bootStyleSel) bootStyleSel.value = 'custom';
+        if (bootToggle) bootToggle.checked = true;
+        if (bootMediaLabel) bootMediaLabel.textContent = `Custom media: ${deriveMediaName(raw, 'Linked Intro')}`;
+        if (uploadStatus) uploadStatus.textContent = 'Applied custom opening animation link!';
+      };
+      bootUrlApply.addEventListener('click', applyIntroUrl);
+      bootUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyIntroUrl(); } });
+    }
     if (bootStyleSel) {
       bootStyleSel.addEventListener('change', (e) => {
         applyTheme({ bootStyle: e.target.value, bootIntro: true });
@@ -1076,11 +1130,25 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     const bgAudioToggle = container.querySelector('#agy-bg-audio-toggle');
+    const bgAudioUrlInput = container.querySelector('#agy-bg-audio-url-input');
+    const bgAudioUrlApply = container.querySelector('#agy-bg-audio-url-apply');
     const bgAudioUpload = container.querySelector('#agy-bg-audio-upload');
     const bgAudioClear = container.querySelector('#agy-bg-audio-clear');
     const bgAudioVol = container.querySelector('#agy-bg-audio-vol');
     const bgAudioVolVal = container.querySelector('#agy-bg-audio-vol-val');
     const bgAudioLabel = container.querySelector('#agy-bg-audio-label');
+    if (bgAudioUrlApply && bgAudioUrlInput) {
+      const applyAudioUrl = () => {
+        const raw = (bgAudioUrlInput.value || '').trim();
+        if (!raw) return;
+        applyTheme({ bgAudioUrl: raw, bgAudioEnabled: true });
+        if (bgAudioToggle) bgAudioToggle.checked = true;
+        if (bgAudioLabel) bgAudioLabel.textContent = `Looping: ${deriveMediaName(raw, 'Linked Audio')}`;
+        if (uploadStatus) uploadStatus.textContent = 'Looping continuous background audio link!';
+      };
+      bgAudioUrlApply.addEventListener('click', applyAudioUrl);
+      bgAudioUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyAudioUrl(); } });
+    }
     if (bgAudioToggle) {
       bgAudioToggle.addEventListener('change', (e) => {
         applyTheme({ bgAudioEnabled: e.target.checked });
