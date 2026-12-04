@@ -75,6 +75,8 @@
   const STORAGE_BG_AUDIO_ENABLED = 'agy_bg_audio_enabled_v3';
   const STORAGE_BG_AUDIO_URL = 'agy_bg_audio_url_v3';
   const STORAGE_BG_AUDIO_VOL = 'agy_bg_audio_vol_v3';
+  const STORAGE_BG_AUDIO_START = 'agy_bg_audio_start_v3';
+  const STORAGE_BG_AUDIO_END = 'agy_bg_audio_end_v3';
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
@@ -380,6 +382,14 @@
     const bgAudioVol = rawBgAudioVol !== undefined && rawBgAudioVol !== null && rawBgAudioVol !== ''
       ? Math.max(0, Math.min(100, parseInt(rawBgAudioVol, 10)))
       : 45;
+    const rawBgStart = localStorage.getItem(STORAGE_BG_AUDIO_START) ?? init.bgAudioStart;
+    const bgAudioStart = rawBgStart !== undefined && rawBgStart !== null && rawBgStart !== ''
+      ? Math.max(0, parseFloat(rawBgStart) || 0)
+      : 0;
+    const rawBgEnd = localStorage.getItem(STORAGE_BG_AUDIO_END) ?? init.bgAudioEnd;
+    const bgAudioEnd = rawBgEnd !== undefined && rawBgEnd !== null && rawBgEnd !== ''
+      ? Math.max(0, parseFloat(rawBgEnd) || 0)
+      : 4;
     const sketchReveal = localStorage.getItem(STORAGE_SKETCH_REVEAL) !== null
       ? localStorage.getItem(STORAGE_SKETCH_REVEAL) !== 'false'
       : (init.sketchReveal !== undefined ? init.sketchReveal : true);
@@ -392,6 +402,7 @@
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
       bootIntro, bootStyle, bootCustomMedia, bgAudioEnabled, bgAudioUrl, bgAudioVol,
+      bgAudioStart, bgAudioEnd,
       sketchReveal, tawaGreeting
     };
     window.__AGY_STATE_CACHE__ = cached;
@@ -1087,6 +1098,12 @@
       }
       if (overrides.bgAudioVol !== undefined) {
         localStorage.setItem(STORAGE_BG_AUDIO_VOL, String(st.bgAudioVol));
+      }
+      if (overrides.bgAudioStart !== undefined) {
+        localStorage.setItem(STORAGE_BG_AUDIO_START, String(st.bgAudioStart));
+      }
+      if (overrides.bgAudioEnd !== undefined) {
+        localStorage.setItem(STORAGE_BG_AUDIO_END, String(st.bgAudioEnd));
       }
       if (overrides.sketchReveal !== undefined) {
         localStorage.setItem(STORAGE_SKETCH_REVEAL, String(st.sketchReveal));
@@ -2474,7 +2491,7 @@
     }
   }
 
-  function playOneShotTaskAudio(rawUrl, volPercent = 85, maxDurationMs = 4000) {
+  function playOneShotTaskAudio(rawUrl, volPercent = 85, startSec = 0, endSec = 0) {
     const resolved = resolveMediaUrl(rawUrl);
     if (!resolved) return;
     stopTaskAudio();
@@ -2482,6 +2499,9 @@
       const audio = new Audio(resolved);
       audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
       window.__AGY_TASK_AUDIO__ = audio;
+      const sSec = Math.max(0, Number(startSec) || 0);
+      const eSec = Math.max(0, Number(endSec) || 0);
+      const maxDurationMs = eSec > sSec ? (eSec - sSec) * 1000 : 4000;
       let capTimer = 0;
       const cleanup = () => {
         if (capTimer) {
@@ -2499,21 +2519,37 @@
       };
       audio.addEventListener('ended', cleanup, { once: true });
       audio.addEventListener('error', cleanup, { once: true });
-      if (maxDurationMs > 0) {
-        capTimer = setTimeout(cleanup, maxDurationMs);
+      if (eSec > sSec) {
+        audio.addEventListener('timeupdate', () => {
+          if (audio.currentTime >= eSec) cleanup();
+        });
       }
-      audio.play().catch(cleanup);
+      const startPlayback = () => {
+        if (sSec > 0) {
+          try { audio.currentTime = sSec; } catch (e) {}
+        }
+        if (maxDurationMs > 0) {
+          capTimer = setTimeout(cleanup, maxDurationMs);
+        }
+        audio.play().catch(cleanup);
+      };
+      if (sSec > 0) {
+        audio.addEventListener('loadedmetadata', startPlayback, { once: true });
+        audio.load();
+      } else {
+        startPlayback();
+      }
     } catch (e) {}
   }
 
-  function playAgentReplyAudio() {
+  function playAgentReplyAudio(ignoreEnabled = false) {
     const st = getState();
-    if (!st.bgAudioEnabled || !st.bgAudioUrl) return;
+    if ((!ignoreEnabled && !st.bgAudioEnabled) || !st.bgAudioUrl) return;
     const resolved = resolveMediaUrl(st.bgAudioUrl);
     if (!resolved) return;
-    playOneShotTaskAudio(resolved, st.bgAudioVol);
+    playOneShotTaskAudio(resolved, st.bgAudioVol, st.bgAudioStart, st.bgAudioEnd);
   }
-  window.__ANTIGRAVITY_TEST_REPLY_AUDIO__ = () => playAgentReplyAudio();
+  window.__ANTIGRAVITY_TEST_REPLY_AUDIO__ = () => playAgentReplyAudio(true);
 
   function playRandomTaskVoice(ignoreEnabled = false) {
     const st = getState();
