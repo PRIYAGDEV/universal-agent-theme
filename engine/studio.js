@@ -176,7 +176,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Boot Intro + Tawa Voice
+                Opening Animation
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
@@ -194,7 +194,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Customize Voice &amp; Greeting ▾
+                Custom Intro, Audio &amp; Greeting ▾
               </button>
               <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
                 Replay Intro
@@ -234,6 +234,49 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-greeting-reset" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Clear All</button>
                 <button id="agy-greeting-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Save Greetings</button>
               </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Custom Opening Animation</span>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                    Upload Intro Media
+                    <input id="agy-boot-media-upload" type="file" accept="video/mp4,video/webm,video/quicktime,video/*,image/gif,image/*" style="display: none;" />
+                  </label>
+                  <button id="agy-boot-media-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 11.5px; cursor: pointer;">Clear</button>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 11.5px; color: #a1a1aa;">Style</span>
+                <select id="agy-boot-style-select" style="flex: 1; background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 12px; cursor: pointer;">
+                  <option value="glass" ${st.bootStyle === 'glass' ? 'selected' : ''}>Glass Reveal (Default)</option>
+                  <option value="petals" ${st.bootStyle === 'petals' ? 'selected' : ''}>Crimson Embers &amp; Petals</option>
+                  <option value="minimal" ${st.bootStyle === 'minimal' ? 'selected' : ''}>Minimal Fade</option>
+                  <option value="custom" ${st.bootStyle === 'custom' ? 'selected' : ''}>Custom Video / GIF / Image</option>
+                </select>
+              </div>
+              <div id="agy-boot-media-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bootCustomMedia ? `Custom media: ${escapeHtml(deriveMediaName(st.bootCustomMedia, 'Custom Intro'))}` : 'No custom intro media uploaded (uses selected style).'}</div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #f4f4f5; cursor: pointer;">
+                  <input id="agy-bg-audio-toggle" type="checkbox" ${st.bgAudioEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                  Continuous Background Voice / Audio
+                </label>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                    Upload Audio
+                    <input id="agy-bg-audio-upload" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
+                  </label>
+                  <button id="agy-bg-audio-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 11.5px; cursor: pointer;">Stop</button>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 11.5px; color: #a1a1aa;">Volume</span>
+                <input id="agy-bg-audio-vol" type="range" min="0" max="100" value="${st.bgAudioVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+                <span id="agy-bg-audio-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bgAudioVol}%</span>
+              </div>
+              <div id="agy-bg-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bgAudioUrl ? `Looping: ${escapeHtml(deriveMediaName(st.bgAudioUrl, 'Background Audio'))}` : 'Upload any .mp3/.wav/.ogg/.m4a to loop continuously while active.'}</div>
             </div>
           </div>
           <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
@@ -973,7 +1016,87 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       customVgToggle.addEventListener('click', () => {
         const isHidden = customVgBox.style.display === 'none';
         customVgBox.style.display = isHidden ? 'grid' : 'none';
-        customVgToggle.textContent = isHidden ? 'Customize Voice & Greeting ▴' : 'Customize Voice & Greeting ▾';
+        customVgToggle.textContent = isHidden ? 'Custom Intro, Audio & Greeting ▴' : 'Custom Intro, Audio & Greeting ▾';
+      });
+    }
+
+    const bootStyleSel = container.querySelector('#agy-boot-style-select');
+    const bootMediaUpload = container.querySelector('#agy-boot-media-upload');
+    const bootMediaClear = container.querySelector('#agy-boot-media-clear');
+    const bootMediaLabel = container.querySelector('#agy-boot-media-label');
+    if (bootStyleSel) {
+      bootStyleSel.addEventListener('change', (e) => {
+        applyTheme({ bootStyle: e.target.value, bootIntro: true });
+        if (bootToggle) bootToggle.checked = true;
+      });
+    }
+    if (bootMediaUpload) {
+      bootMediaUpload.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const isVid = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
+        if (uploadStatus) uploadStatus.textContent = 'Uploading custom intro media...';
+        const uploaded = await uploadMediaToServer(file, isVid ? 'intro.mp4' : 'intro.webp');
+        let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
+        if (!mediaUrl) {
+          mediaUrl = URL.createObjectURL(file);
+        }
+        bootMediaUpload.value = '';
+        applyTheme({ bootCustomMedia: mediaUrl, bootStyle: 'custom', bootIntro: true });
+        if (bootStyleSel) bootStyleSel.value = 'custom';
+        if (bootToggle) bootToggle.checked = true;
+        if (bootMediaLabel) bootMediaLabel.textContent = `Custom media: ${file.name}`;
+        if (uploadStatus) uploadStatus.textContent = 'Saved custom opening animation!';
+      });
+    }
+    if (bootMediaClear) {
+      bootMediaClear.addEventListener('click', () => {
+        applyTheme({ bootCustomMedia: '', bootStyle: 'glass' });
+        if (bootStyleSel) bootStyleSel.value = 'glass';
+        if (bootMediaLabel) bootMediaLabel.textContent = 'No custom intro media uploaded (uses selected style).';
+      });
+    }
+
+    const bgAudioToggle = container.querySelector('#agy-bg-audio-toggle');
+    const bgAudioUpload = container.querySelector('#agy-bg-audio-upload');
+    const bgAudioClear = container.querySelector('#agy-bg-audio-clear');
+    const bgAudioVol = container.querySelector('#agy-bg-audio-vol');
+    const bgAudioVolVal = container.querySelector('#agy-bg-audio-vol-val');
+    const bgAudioLabel = container.querySelector('#agy-bg-audio-label');
+    if (bgAudioToggle) {
+      bgAudioToggle.addEventListener('change', (e) => {
+        applyTheme({ bgAudioEnabled: e.target.checked });
+      });
+    }
+    if (bgAudioVol) {
+      bgAudioVol.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (bgAudioVolVal) bgAudioVolVal.textContent = v + '%';
+        applyTheme({ bgAudioVol: v }, { debounceSave: true });
+      });
+    }
+    if (bgAudioUpload) {
+      bgAudioUpload.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (uploadStatus) uploadStatus.textContent = 'Uploading background audio...';
+        const uploaded = await uploadMediaToServer(file, 'bg_audio.mp3');
+        let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
+        if (!mediaUrl) {
+          mediaUrl = URL.createObjectURL(file);
+        }
+        bgAudioUpload.value = '';
+        applyTheme({ bgAudioUrl: mediaUrl, bgAudioEnabled: true });
+        if (bgAudioToggle) bgAudioToggle.checked = true;
+        if (bgAudioLabel) bgAudioLabel.textContent = `Looping: ${file.name}`;
+        if (uploadStatus) uploadStatus.textContent = 'Looping continuous background audio!';
+      });
+    }
+    if (bgAudioClear) {
+      bgAudioClear.addEventListener('click', () => {
+        applyTheme({ bgAudioEnabled: false, bgAudioUrl: '' });
+        if (bgAudioToggle) bgAudioToggle.checked = false;
+        if (bgAudioLabel) bgAudioLabel.textContent = 'Stopped & cleared background audio.';
       });
     }
     if (greetingSaveBtn && greetingLinesEl) {

@@ -18,6 +18,9 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     teardownBootOverlay();
 
     const activePreset = String(st.themeName || 'Red Autumn Ronin');
+    const bootStyleMode = String(st.bootStyle || 'glass');
+    const customIntroUrl = st.bootCustomMedia ? resolveMediaUrl(st.bootCustomMedia) : '';
+    const isCustomVideo = Boolean(customIntroUrl && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(customIntroUrl));
     const posterUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/red-autumn-ronin-poster.webp'));
 
     const bootStyle = document.createElement('style');
@@ -141,22 +144,93 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         background: rgba(255, 255, 255, 0.14);
         color: #ffffff;
       }
+      #agy-boot-overlay .agy-custom-intro-media {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 1;
+      }
+      #agy-boot-overlay .agy-petals-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+      }
     `;
     document.head.appendChild(bootStyle);
 
     const overlay = document.createElement('div');
     overlay.id = 'agy-boot-overlay';
-    overlay.innerHTML = `
-      <div class="agy-boot-bg"></div>
-      <div class="agy-boot-vignette"></div>
-      <button class="agy-boot-skip-pill" id="agy-boot-skip" type="button">Skip</button>
-      <div class="agy-boot-card">
-        <div class="agy-boot-brand">Universal Agent Theme</div>
-        <h1 class="agy-boot-title" id="agy-boot-title"></h1>
-        <div class="agy-boot-line"><div class="agy-boot-line-fill"></div></div>
-      </div>
-    `;
+    if (bootStyleMode === 'custom' && customIntroUrl) {
+      const mediaTag = isCustomVideo
+        ? `<video class="agy-custom-intro-media" src="${customIntroUrl}" autoplay muted playsinline></video>`
+        : `<img class="agy-custom-intro-media" src="${customIntroUrl}" alt="Opening Animation" />`;
+      overlay.innerHTML = `
+        ${mediaTag}
+        <button class="agy-boot-skip-pill" id="agy-boot-skip" type="button">Skip</button>
+      `;
+    } else if (bootStyleMode === 'minimal') {
+      overlay.innerHTML = `
+        <div class="agy-boot-bg"></div>
+        <div class="agy-boot-vignette"></div>
+        <button class="agy-boot-skip-pill" id="agy-boot-skip" type="button">Skip</button>
+      `;
+    } else {
+      overlay.innerHTML = `
+        <div class="agy-boot-bg"></div>
+        <div class="agy-boot-vignette"></div>
+        ${bootStyleMode === 'petals' ? '<canvas class="agy-petals-canvas" id="agy-petals-canvas"></canvas>' : ''}
+        <button class="agy-boot-skip-pill" id="agy-boot-skip" type="button">Skip</button>
+        <div class="agy-boot-card">
+          <div class="agy-boot-brand">Universal Agent Theme</div>
+          <h1 class="agy-boot-title" id="agy-boot-title"></h1>
+          <div class="agy-boot-line"><div class="agy-boot-line-fill"></div></div>
+        </div>
+      `;
+    }
     document.body.appendChild(overlay);
+
+    const petalsCanvas = overlay.querySelector('#agy-petals-canvas');
+    let petalsRaf = null;
+    if (petalsCanvas) {
+      const c2d = petalsCanvas.getContext('2d');
+      petalsCanvas.width = window.innerWidth;
+      petalsCanvas.height = window.innerHeight;
+      const pts = Array.from({ length: 34 }, () => ({
+        x: Math.random() * petalsCanvas.width,
+        y: Math.random() * petalsCanvas.height,
+        vx: -0.5 - Math.random() * 0.9,
+        vy: 0.6 + Math.random() * 1.1,
+        r: 2.5 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.04,
+        c: Math.random() > 0.25 ? 'rgba(239,68,68,0.68)' : 'rgba(251,191,36,0.58)',
+      }));
+      const drawPetals = () => {
+        if (!overlay.isConnected || overlay.classList.contains('done')) return;
+        c2d.clearRect(0, 0, petalsCanvas.width, petalsCanvas.height);
+        for (const p of pts) {
+          p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+          if (p.y > petalsCanvas.height + 16 || p.x < -16) {
+            p.x = Math.random() * petalsCanvas.width + 100; p.y = -12;
+          }
+          c2d.save();
+          c2d.translate(p.x, p.y);
+          c2d.rotate(p.rot);
+          c2d.fillStyle = p.c;
+          c2d.beginPath();
+          c2d.ellipse(0, 0, p.r, p.r * 0.45, 0, 0, Math.PI * 2);
+          c2d.fill();
+          c2d.restore();
+        }
+        petalsRaf = requestAnimationFrame(drawPetals);
+      };
+      petalsRaf = requestAnimationFrame(drawPetals);
+    }
 
     const titleEl = overlay.querySelector('#agy-boot-title');
     if (titleEl) titleEl.textContent = activePreset;
@@ -194,6 +268,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
     function finishBoot(instant = false) {
       clearBootTimers();
+      if (petalsRaf) cancelAnimationFrame(petalsRaf);
       window.__AGY_BOOT_FINISHED__ = true;
       window.removeEventListener('keydown', onKey);
       stopBootAudio();
@@ -221,9 +296,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     window.__AGY_BOOT_PLAYED__ = true;
     playWarmChord();
 
+    const durationMs = bootStyleMode === 'minimal' ? 1150 : (bootStyleMode === 'custom' && isCustomVideo ? 3600 : 2050);
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       finishBoot(false);
-    }, 2050));
+    }, durationMs));
   }
 
   mountBootSequence(forceReplay);

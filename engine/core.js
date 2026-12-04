@@ -70,6 +70,11 @@
   const STORAGE_AVATAR_SIZE = 'agy_avatar_size_v3';
   const STORAGE_AVATAR_RADIUS = 'agy_avatar_radius_v3';
   const STORAGE_BOOT_INTRO = 'agy_boot_intro_v3';
+  const STORAGE_BOOT_STYLE = 'agy_boot_style_v3';
+  const STORAGE_BOOT_CUSTOM_MEDIA = 'agy_boot_custom_media_v3';
+  const STORAGE_BG_AUDIO_ENABLED = 'agy_bg_audio_enabled_v3';
+  const STORAGE_BG_AUDIO_URL = 'agy_bg_audio_url_v3';
+  const STORAGE_BG_AUDIO_VOL = 'agy_bg_audio_vol_v3';
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
@@ -365,6 +370,16 @@
     const bootIntro = localStorage.getItem(STORAGE_BOOT_INTRO) !== null
       ? localStorage.getItem(STORAGE_BOOT_INTRO) !== 'false'
       : (init.bootIntro !== undefined ? init.bootIntro : true);
+    const bootStyle = localStorage.getItem(STORAGE_BOOT_STYLE) ?? init.bootStyle ?? 'glass';
+    const bootCustomMedia = localStorage.getItem(STORAGE_BOOT_CUSTOM_MEDIA) ?? init.bootCustomMedia ?? '';
+    const bgAudioEnabled = localStorage.getItem(STORAGE_BG_AUDIO_ENABLED) !== null
+      ? localStorage.getItem(STORAGE_BG_AUDIO_ENABLED) === 'true'
+      : Boolean(init.bgAudioEnabled);
+    const bgAudioUrl = localStorage.getItem(STORAGE_BG_AUDIO_URL) ?? init.bgAudioUrl ?? '';
+    const rawBgAudioVol = localStorage.getItem(STORAGE_BG_AUDIO_VOL) ?? init.bgAudioVol;
+    const bgAudioVol = rawBgAudioVol !== undefined && rawBgAudioVol !== null && rawBgAudioVol !== ''
+      ? Math.max(0, Math.min(100, parseInt(rawBgAudioVol, 10)))
+      : 45;
     const sketchReveal = localStorage.getItem(STORAGE_SKETCH_REVEAL) !== null
       ? localStorage.getItem(STORAGE_SKETCH_REVEAL) !== 'false'
       : (init.sketchReveal !== undefined ? init.sketchReveal : true);
@@ -376,7 +391,8 @@
       customWp, customVideo, savedImages, savedVideos,
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      bootIntro, sketchReveal, tawaGreeting
+      bootIntro, bootStyle, bootCustomMedia, bgAudioEnabled, bgAudioUrl, bgAudioVol,
+      sketchReveal, tawaGreeting
     };
     window.__AGY_STATE_CACHE__ = cached;
     return cached;
@@ -1057,6 +1073,21 @@
       if (overrides.bootIntro !== undefined) {
         localStorage.setItem(STORAGE_BOOT_INTRO, String(st.bootIntro));
       }
+      if (overrides.bootStyle !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_STYLE, String(st.bootStyle));
+      }
+      if (overrides.bootCustomMedia !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_CUSTOM_MEDIA, String(st.bootCustomMedia));
+      }
+      if (overrides.bgAudioEnabled !== undefined) {
+        localStorage.setItem(STORAGE_BG_AUDIO_ENABLED, String(st.bgAudioEnabled));
+      }
+      if (overrides.bgAudioUrl !== undefined) {
+        localStorage.setItem(STORAGE_BG_AUDIO_URL, String(st.bgAudioUrl));
+      }
+      if (overrides.bgAudioVol !== undefined) {
+        localStorage.setItem(STORAGE_BG_AUDIO_VOL, String(st.bgAudioVol));
+      }
       if (overrides.sketchReveal !== undefined) {
         localStorage.setItem(STORAGE_SKETCH_REVEAL, String(st.sketchReveal));
       }
@@ -1084,6 +1115,7 @@
     if (!opts.skipSave) {
       persistThemeConfig(st, Boolean(opts.debounceSave));
     }
+    syncBackgroundAudio(st);
 
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
@@ -1903,6 +1935,13 @@
       try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
       window.__AGY_MODAL_AC__ = null;
     }
+    if (window.__AGY_BG_AUDIO__) {
+      try {
+        window.__AGY_BG_AUDIO__.pause();
+        window.__AGY_BG_AUDIO__.src = '';
+      } catch (e) {}
+      window.__AGY_BG_AUDIO__ = null;
+    }
     revokeAllAgyBlobs();
     invalidateStateCache();
     window.__AGY_METRICS_STATE__ = null;
@@ -2460,6 +2499,46 @@
     } catch (e) {}
   }
 
+  function syncBackgroundAudio(st) {
+    const enabled = Boolean(st && st.bgAudioEnabled && st.bgAudioUrl);
+    if (!enabled) {
+      if (window.__AGY_BG_AUDIO__) {
+        try { window.__AGY_BG_AUDIO__.pause(); } catch (e) {}
+      }
+      return;
+    }
+    const resolved = resolveMediaUrl(st.bgAudioUrl);
+    if (!resolved) return;
+    let audio = window.__AGY_BG_AUDIO__;
+    if (!audio) {
+      audio = new Audio();
+      audio.loop = true;
+      window.__AGY_BG_AUDIO__ = audio;
+    }
+    if (audio.dataset.rawSrc !== resolved) {
+      audio.dataset.rawSrc = resolved;
+      audio.src = resolved;
+    }
+    const vol = Math.max(0, Math.min(1, (Number(st.bgAudioVol ?? 45) || 0) / 100));
+    audio.volume = vol;
+    if (!document.hidden && audio.paused) {
+      audio.play().catch(() => {
+        if (!window.__AGY_BG_AUDIO_UNLOCK__) {
+          window.__AGY_BG_AUDIO_UNLOCK__ = true;
+          const resume = () => {
+            window.__AGY_BG_AUDIO_UNLOCK__ = false;
+            const cur = getState();
+            if (cur.bgAudioEnabled && window.__AGY_BG_AUDIO__ && !document.hidden) {
+              window.__AGY_BG_AUDIO__.play().catch(() => {});
+            }
+          };
+          document.addEventListener('pointerdown', resume, { once: true });
+          document.addEventListener('keydown', resume, { once: true });
+        }
+      });
+    }
+  }
+
   function playRandomTaskVoice(ignoreEnabled = false) {
     const st = getState();
     if (!ignoreEnabled && !st.taskVoiceEnabled) return;
@@ -2641,9 +2720,18 @@
         vid.dataset.agyPausedByHidden = '1';
         vid.pause();
       }
+      if (window.__AGY_BG_AUDIO__ && !window.__AGY_BG_AUDIO__.paused) {
+        window.__AGY_BG_AUDIO__.dataset.pausedByHidden = '1';
+        window.__AGY_BG_AUDIO__.pause();
+      }
       return;
     }
     syncTitleBarOverlay();
+    if (window.__AGY_BG_AUDIO__ && window.__AGY_BG_AUDIO__.dataset.pausedByHidden === '1') {
+      delete window.__AGY_BG_AUDIO__.dataset.pausedByHidden;
+      const cur = getState();
+      if (cur.bgAudioEnabled) window.__AGY_BG_AUDIO__.play().catch(() => {});
+    }
     if (vid && vid.dataset.agyPausedByHidden === '1') {
       delete vid.dataset.agyPausedByHidden;
       const cur = getState();
