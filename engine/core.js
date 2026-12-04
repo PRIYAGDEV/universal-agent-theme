@@ -1550,6 +1550,14 @@
       .agy-shell [data-testid="agent-response"] :is(p, li, span, code, h1, h2, h3, h4, strong, td, th) {
         color: ${uiInk};
       }
+      .agy-shell .surface-composer,
+      .agy-shell .surface-composer :is(textarea, input, button, span, div[contenteditable="true"]) {
+        color: ${uiInk} !important;
+      }
+      .agy-shell .surface-composer ::placeholder {
+        color: ${uiMutedInk} !important;
+        opacity: 0.78 !important;
+      }
       ` : ''}
       .agy-shell [data-main-content-body="true"] h1,
       .agy-shell [data-main-content-body="true"] h2 {
