@@ -272,6 +272,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   Agent Reply Voice / Audio
                 </label>
                 <div style="display: flex; align-items: center; gap: 6px;">
+                  <button id="agy-bg-audio-test" type="button" title="Test audio clip" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">▶ Test</button>
                   <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
                     Upload Audio
                     <input id="agy-bg-audio-upload" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
@@ -283,6 +284,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <span style="font-size: 11.5px; color: #a1a1aa;">Volume</span>
                 <input id="agy-bg-audio-vol" type="range" min="0" max="100" value="${st.bgAudioVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-bg-audio-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bgAudioVol}%</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 11.5px; color: #a1a1aa;">From (s)</span>
+                <input id="agy-bg-audio-start" type="number" min="0" step="0.5" value="${st.bgAudioStart ?? 0}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
+                <span style="font-size: 11.5px; color: #a1a1aa;">To (s)</span>
+                <input id="agy-bg-audio-end" type="number" min="0" step="0.5" value="${st.bgAudioEnd ?? 4}" style="width: 64px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 3px 6px; font-size: 11.5px;" />
               </div>
               <div style="display: flex; align-items: center; gap: 6px;">
                 <input id="agy-bg-audio-url-input" type="url" value="${st.bgAudioUrl && /^https?:\/\//i.test(st.bgAudioUrl) ? escapeHtml(st.bgAudioUrl) : ''}" placeholder="Paste audio link (https://...mp3/.ogg/.wav)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
@@ -1112,6 +1119,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     const bgAudioToggle = container.querySelector('#agy-bg-audio-toggle');
+    const bgAudioTest = container.querySelector('#agy-bg-audio-test');
+    const bgAudioStart = container.querySelector('#agy-bg-audio-start');
+    const bgAudioEnd = container.querySelector('#agy-bg-audio-end');
     const bgAudioUrlInput = container.querySelector('#agy-bg-audio-url-input');
     const bgAudioUrlApply = container.querySelector('#agy-bg-audio-url-apply');
     const bgAudioUpload = container.querySelector('#agy-bg-audio-upload');
@@ -1119,6 +1129,25 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const bgAudioVol = container.querySelector('#agy-bg-audio-vol');
     const bgAudioVolVal = container.querySelector('#agy-bg-audio-vol-val');
     const bgAudioLabel = container.querySelector('#agy-bg-audio-label');
+    if (bgAudioTest) {
+      bgAudioTest.addEventListener('click', () => {
+        if (typeof window.__ANTIGRAVITY_TEST_REPLY_AUDIO__ === 'function') {
+          window.__ANTIGRAVITY_TEST_REPLY_AUDIO__();
+        }
+      });
+    }
+    if (bgAudioStart) {
+      bgAudioStart.addEventListener('change', (e) => {
+        const val = Math.max(0, parseFloat(e.target.value) || 0);
+        applyTheme({ bgAudioStart: val });
+      });
+    }
+    if (bgAudioEnd) {
+      bgAudioEnd.addEventListener('change', (e) => {
+        const val = Math.max(0, parseFloat(e.target.value) || 0);
+        applyTheme({ bgAudioEnd: val });
+      });
+    }
     if (bgAudioUrlApply && bgAudioUrlInput) {
       const applyAudioUrl = () => {
         const raw = (bgAudioUrlInput.value || '').trim();
