@@ -290,24 +290,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
               <div id="agy-bg-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bgAudioUrl ? `Looping: ${escapeHtml(deriveMediaName(st.bgAudioUrl, 'Background Audio'))}` : 'Paste an audio link or upload .mp3/.wav/.ogg/.m4a to loop continuously.'}</div>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #f4f4f5; cursor: pointer;">
-                  <input id="agy-bg-continuous-toggle" type="checkbox" ${st.bgContinuous ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Continuous Background (Never Pause)
-                </label>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11.5px; color: #a1a1aa;">Auto-Cycle</span>
-                <select id="agy-bg-cycle-select" style="flex: 1; background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 12px; cursor: pointer;">
-                  <option value="0" ${Number(st.bgCycleSec) === 0 ? 'selected' : ''}>Off (Single Background)</option>
-                  <option value="30" ${Number(st.bgCycleSec) === 30 ? 'selected' : ''}>Cycle Every 30s</option>
-                  <option value="60" ${Number(st.bgCycleSec) === 60 ? 'selected' : ''}>Cycle Every 60s</option>
-                  <option value="120" ${Number(st.bgCycleSec) === 120 ? 'selected' : ''}>Cycle Every 2m</option>
-                </select>
-              </div>
-              <div style="font-size: 11px; color: #71717a;">Keeps background video &amp; audio running when unfocused, and optionally cycles saved wallpapers.</div>
-            </div>
           </div>
           <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
             <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"WLOP Cosmic","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
@@ -1183,19 +1165,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ bgAudioEnabled: false, bgAudioUrl: '' });
         if (bgAudioToggle) bgAudioToggle.checked = false;
         if (bgAudioLabel) bgAudioLabel.textContent = 'Stopped & cleared background audio.';
-      });
-    }
-
-    const bgContinuousToggle = container.querySelector('#agy-bg-continuous-toggle');
-    const bgCycleSel = container.querySelector('#agy-bg-cycle-select');
-    if (bgContinuousToggle) {
-      bgContinuousToggle.addEventListener('change', (e) => {
-        applyTheme({ bgContinuous: e.target.checked });
-      });
-    }
-    if (bgCycleSel) {
-      bgCycleSel.addEventListener('change', (e) => {
-        applyTheme({ bgCycleSec: parseInt(e.target.value, 10) || 0 });
       });
     }
     if (greetingSaveBtn && greetingLinesEl) {

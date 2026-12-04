@@ -75,8 +75,6 @@
   const STORAGE_BG_AUDIO_ENABLED = 'agy_bg_audio_enabled_v3';
   const STORAGE_BG_AUDIO_URL = 'agy_bg_audio_url_v3';
   const STORAGE_BG_AUDIO_VOL = 'agy_bg_audio_vol_v3';
-  const STORAGE_BG_CONTINUOUS = 'agy_bg_continuous_v3';
-  const STORAGE_BG_CYCLE_SEC = 'agy_bg_cycle_sec_v3';
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
@@ -382,13 +380,6 @@
     const bgAudioVol = rawBgAudioVol !== undefined && rawBgAudioVol !== null && rawBgAudioVol !== ''
       ? Math.max(0, Math.min(100, parseInt(rawBgAudioVol, 10)))
       : 45;
-    const bgContinuous = localStorage.getItem(STORAGE_BG_CONTINUOUS) !== null
-      ? localStorage.getItem(STORAGE_BG_CONTINUOUS) === 'true'
-      : Boolean(init.bgContinuous);
-    const rawBgCycle = localStorage.getItem(STORAGE_BG_CYCLE_SEC) ?? init.bgCycleSec;
-    const bgCycleSec = rawBgCycle !== undefined && rawBgCycle !== null && rawBgCycle !== ''
-      ? Math.max(0, parseInt(rawBgCycle, 10) || 0)
-      : 0;
     const sketchReveal = localStorage.getItem(STORAGE_SKETCH_REVEAL) !== null
       ? localStorage.getItem(STORAGE_SKETCH_REVEAL) !== 'false'
       : (init.sketchReveal !== undefined ? init.sketchReveal : true);
@@ -401,7 +392,6 @@
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
       bootIntro, bootStyle, bootCustomMedia, bgAudioEnabled, bgAudioUrl, bgAudioVol,
-      bgContinuous, bgCycleSec,
       sketchReveal, tawaGreeting
     };
     window.__AGY_STATE_CACHE__ = cached;
@@ -1098,12 +1088,6 @@
       if (overrides.bgAudioVol !== undefined) {
         localStorage.setItem(STORAGE_BG_AUDIO_VOL, String(st.bgAudioVol));
       }
-      if (overrides.bgContinuous !== undefined) {
-        localStorage.setItem(STORAGE_BG_CONTINUOUS, String(st.bgContinuous));
-      }
-      if (overrides.bgCycleSec !== undefined) {
-        localStorage.setItem(STORAGE_BG_CYCLE_SEC, String(st.bgCycleSec));
-      }
       if (overrides.sketchReveal !== undefined) {
         localStorage.setItem(STORAGE_SKETCH_REVEAL, String(st.sketchReveal));
       }
@@ -1132,7 +1116,6 @@
       persistThemeConfig(st, Boolean(opts.debounceSave));
     }
     syncBackgroundAudio(st);
-    syncBackgroundCycle(st);
 
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
@@ -1952,10 +1935,6 @@
       try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
       window.__AGY_MODAL_AC__ = null;
     }
-    if (window.__AGY_BG_CYCLE_TIMER__) {
-      clearInterval(window.__AGY_BG_CYCLE_TIMER__);
-      window.__AGY_BG_CYCLE_TIMER__ = null;
-    }
     if (window.__AGY_BG_AUDIO__) {
       try {
         window.__AGY_BG_AUDIO__.pause();
@@ -2520,51 +2499,10 @@
     } catch (e) {}
   }
 
-  function syncBackgroundCycle(st) {
-    if (window.__AGY_BG_CYCLE_TIMER__) {
-      clearInterval(window.__AGY_BG_CYCLE_TIMER__);
-      window.__AGY_BG_CYCLE_TIMER__ = null;
-    }
-    const sec = Number(st && st.bgCycleSec) || 0;
-    if (!st || !st.wpEnabled || sec <= 0) return;
-    window.__AGY_BG_CYCLE_TIMER__ = setInterval(() => {
-      const cur = getState();
-      if (!cur.wpEnabled || !(Number(cur.bgCycleSec) > 0)) return;
-      if (document.hidden && !cur.bgContinuous) return;
-      const isVid = cur.wpMode === 'video';
-      const lib = getMediaLibrary(isVid ? 'video' : 'image');
-      if (lib.length >= 2) {
-        const activeUrl = isVid ? cur.customVideo : cur.customWp;
-        const idx = lib.findIndex((item) => isSameMediaUrl(item.url, activeUrl));
-        const next = lib[(idx + 1) % lib.length];
-        if (next && next.url) {
-          applyTheme(isVid ? { customVideo: next.url } : { customWp: next.url }, { skipSave: true });
-        }
-        return;
-      }
-      const matchingPresets = THEME_KEYS.filter((k) => {
-        const th = THEMES[k] || {};
-        const live = Boolean(th.wallpaperVideo || th.mediaType === 'video');
-        return isVid ? live : !live;
-      });
-      if (matchingPresets.length >= 2) {
-        const idx = matchingPresets.indexOf(cur.themeName);
-        const nextName = matchingPresets[(idx + 1) % matchingPresets.length];
-        if (nextName) {
-          applyTheme(isVid ? { themeName: nextName, customVideo: '' } : { themeName: nextName, customWp: '' }, { skipSave: true });
-        }
-      }
-    }, sec * 1000);
-  }
-
   function syncBackgroundAudio(st) {
     const enabled = Boolean(st && st.bgAudioEnabled && st.bgAudioUrl);
     if (!enabled) {
-      if (window.__AGY_BG_CYCLE_TIMER__) {
-      clearInterval(window.__AGY_BG_CYCLE_TIMER__);
-      window.__AGY_BG_CYCLE_TIMER__ = null;
-    }
-    if (window.__AGY_BG_AUDIO__) {
+      if (window.__AGY_BG_AUDIO__) {
         try { window.__AGY_BG_AUDIO__.pause(); } catch (e) {}
       }
       return;
@@ -2777,17 +2715,14 @@
   window.addEventListener('focus', () => syncTitleBarOverlay(), { signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('visibilitychange', () => {
     const vid = document.getElementById('agy-live-bg-video');
-    const curVis = getState();
     if (document.hidden) {
-      if (!curVis.bgContinuous) {
-        if (vid && !vid.paused) {
-          vid.dataset.agyPausedByHidden = '1';
-          vid.pause();
-        }
-        if (window.__AGY_BG_AUDIO__ && !window.__AGY_BG_AUDIO__.paused) {
-          window.__AGY_BG_AUDIO__.dataset.pausedByHidden = '1';
-          window.__AGY_BG_AUDIO__.pause();
-        }
+      if (vid && !vid.paused) {
+        vid.dataset.agyPausedByHidden = '1';
+        vid.pause();
+      }
+      if (window.__AGY_BG_AUDIO__ && !window.__AGY_BG_AUDIO__.paused) {
+        window.__AGY_BG_AUDIO__.dataset.pausedByHidden = '1';
+        window.__AGY_BG_AUDIO__.pause();
       }
       return;
     }
