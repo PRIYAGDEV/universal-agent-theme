@@ -33,7 +33,7 @@ enum SessionCmd {
     Close,
 }
 
-type SessionMap = Arc<Mutex<HashMap<String, Sender<SessionCmd>>>>;
+type SessionMap = Arc<Mutex<HashMap<String, (HostKind, Sender<SessionCmd>)>>>;
 
 struct PidGuard {
     pid_file: std::path::PathBuf,
@@ -110,7 +110,12 @@ fn build_injected_source(
     }
     missing_logged.store(false, Ordering::Relaxed);
 
-    let cfg = read_config(&paths.config_json);
+    let host_cfg_path = paths.root.join(format!("theme_config.{}.json", host.as_str()));
+    let cfg = if host_cfg_path.is_file() {
+        read_config(&host_cfg_path)
+    } else {
+        read_config(&paths.config_json)
+    };
     let cfg_json = serde_json::to_string(&Value::Object(cfg)).unwrap_or_else(|_| "{}".into());
     let media_val = scan_user_media(paths, md5_cache);
     let media_json = serde_json::to_string(&media_val).unwrap_or_else(|_| r#"{"images":[],"videos":[],"audios":[]}"#.into());
@@ -167,7 +172,7 @@ fn spawn_session(
         if map.contains_key(&target_id) {
             return;
         }
-        map.insert(target_id.clone(), tx);
+        map.insert(target_id.clone(), (host, tx));
     }
 
     let thread_name = format!("cdp-{}", &target_id[..target_id.len().min(8)]);
@@ -458,14 +463,15 @@ fn run_session_loop(
                         .unwrap_or("{}");
                     match serde_json::from_str::<Value>(raw_payload) {
                         Ok(Value::Object(incoming)) => {
-                            match save_config_merge(&paths.config_json, &incoming) {
+                            let host_cfg_path = paths.root.join(format!("theme_config.{}.json", host.as_str()));
+                            match save_config_merge(&host_cfg_path, &incoming) {
                                 Ok(merged) => {
                                     if let Ok(cfg_json) =
                                         serde_json::to_string(&Value::Object(merged))
                                     {
                                         let map = sessions.lock().unwrap();
-                                        for (other_id, other_tx) in map.iter() {
-                                            if other_id != &target.id {
+                                        for (other_id, (other_host, other_tx)) in map.iter() {
+                                            if other_id != &target.id && *other_host == host {
                                                 let _ = other_tx
                                                     .send(SessionCmd::SyncConfig(cfg_json.clone()));
                                             }
@@ -522,7 +528,7 @@ fn run_session_loop(
 
 fn close_all_sessions(sessions: &SessionMap) {
     let mut map = sessions.lock().unwrap();
-    for (_id, tx) in map.drain() {
+    for (_id, (_host, tx)) in map.drain() {
         let _ = tx.send(SessionCmd::Close);
     }
 }
@@ -622,7 +628,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                     opts.echo_stdout,
                 );
                 let map = sessions.lock().unwrap();
-                for tx in map.values() {
+                for (_host, tx) in map.values() {
                     let _ = tx.send(SessionCmd::Reinject);
                 }
             }
@@ -651,7 +657,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                     .cloned()
                     .collect();
                 for id in stale_ids {
-                    if let Some(tx) = map.remove(&id) {
+                    if let Some((_host, tx)) = map.remove(&id) {
                         let _ = tx.send(SessionCmd::Close);
                     }
                 }

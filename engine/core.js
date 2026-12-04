@@ -2648,51 +2648,59 @@
     const resolved = resolveMediaUrl(rawUrl);
     if (!resolved) return;
     stopTaskAudio();
-    try {
-      const audio = new Audio(resolved);
-      audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
-      window.__AGY_TASK_AUDIO__ = audio;
-      const sSec = Math.max(0, Number(startSec) || 0);
-      const eSec = Math.max(0, Number(endSec) || 0);
-      const maxDurationMs = eSec > sSec ? (eSec - sSec) * 1000 : 10000;
-      let capTimer = 0;
-      const cleanup = () => {
-        if (capTimer) {
-          clearTimeout(capTimer);
-          capTimer = 0;
-        }
-        try {
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        } catch (e) {}
-        if (window.__AGY_TASK_AUDIO__ === audio) {
-          window.__AGY_TASK_AUDIO__ = null;
-        }
-      };
-      audio.addEventListener('ended', cleanup, { once: true });
-      audio.addEventListener('error', cleanup, { once: true });
-      if (eSec > sSec) {
-        audio.addEventListener('timeupdate', () => {
-          if (audio.currentTime >= eSec) cleanup();
-        });
-      }
-      const startPlayback = () => {
-        if (sSec > 0) {
-          const seek = () => { try { audio.currentTime = sSec; } catch (e) {} };
-          if (audio.readyState >= 1) {
-            seek();
-          } else {
-            audio.addEventListener('loadedmetadata', seek, { once: true });
+    const useCdp = location.protocol !== 'http:' && location.protocol !== 'https:' && typeof window.agyReadAsset === 'function' && /^https?:\/\/127\.0\.0\.1:\d+\//i.test(resolved);
+    const playFromSrc = (srcUrl) => {
+      try {
+        const audio = new Audio(srcUrl);
+        audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
+        window.__AGY_TASK_AUDIO__ = audio;
+        const sSec = Math.max(0, Number(startSec) || 0);
+        const eSec = Math.max(0, Number(endSec) || 0);
+        const maxDurationMs = eSec > sSec ? (eSec - sSec) * 1000 : 10000;
+        let capTimer = 0;
+        const cleanup = () => {
+          if (capTimer) {
+            clearTimeout(capTimer);
+            capTimer = 0;
           }
+          try {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+          } catch (e) {}
+          if (window.__AGY_TASK_AUDIO__ === audio) {
+            window.__AGY_TASK_AUDIO__ = null;
+          }
+        };
+        audio.addEventListener('ended', cleanup, { once: true });
+        audio.addEventListener('error', cleanup, { once: true });
+        if (eSec > sSec) {
+          audio.addEventListener('timeupdate', () => {
+            if (audio.currentTime >= eSec) cleanup();
+          });
         }
-        if (maxDurationMs > 0) {
-          capTimer = setTimeout(cleanup, maxDurationMs);
-        }
-        audio.play().catch(cleanup);
-      };
-      startPlayback();
-    } catch (e) {}
+        const startPlayback = () => {
+          if (sSec > 0) {
+            const seek = () => { try { audio.currentTime = sSec; } catch (e) {} };
+            if (audio.readyState >= 1) {
+              seek();
+            } else {
+              audio.addEventListener('loadedmetadata', seek, { once: true });
+            }
+          }
+          if (maxDurationMs > 0) {
+            capTimer = setTimeout(cleanup, maxDurationMs);
+          }
+          audio.play().catch(cleanup);
+        };
+        startPlayback();
+      } catch (e) {}
+    };
+    if (useCdp) {
+      cdpReadAsset(resolved).then((r) => playFromSrc(r.blobUrl)).catch(() => {});
+    } else {
+      playFromSrc(resolved);
+    }
   }
 
   function playAgentReplyAudio(ignoreEnabled = false) {
@@ -2824,7 +2832,7 @@
     CHECK_SVG, INPUT_STYLES,
     escapeHtml, canonicalMediaKey, isSameMediaUrl, deriveMediaName,
     getMediaLibrary, upsertSavedMedia, removeSavedMediaFromStore,
-    normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
+    normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl, cdpReadAsset,
     findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
     syncEmptyGreeting, playOneShotTaskAudio, playRandomTaskVoice,

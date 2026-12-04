@@ -4,6 +4,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     getState,
     resolveMediaUrl,
     sanitizeCssUrl,
+    cdpReadAsset,
     clearBootTimers,
     stopBootAudio,
     teardownBootOverlay,
@@ -296,31 +297,36 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     window.__AGY_BOOT_PLAYED__ = true;
     const customBootAudio = st.bootAudioUrl ? resolveMediaUrl(st.bootAudioUrl) : '';
     if (customBootAudio) {
-      try {
-        const a = new Audio(customBootAudio);
-        a.volume = Math.max(0, Math.min(1, (Number(st.bgAudioVol ?? 70) || 70) / 100));
-        window.__AGY_BOOT_AUDIO__ = a;
-        const bStart = Math.max(0, Number(st.bootAudioStart) || 0);
-        const bEnd = Math.max(0, Number(st.bootAudioEnd) || 0);
-        const startBootAudio = () => {
-          if (bStart > 0) {
-            try { a.currentTime = bStart; } catch (e) {}
-          }
-          if (bEnd > bStart) {
-            a.addEventListener('timeupdate', () => {
-              if (a.currentTime >= bEnd) { try { a.pause(); } catch (e) {} }
-            });
-          }
-          a.play().catch(() => playWarmChord());
-        };
-        if (bStart > 0) {
-          a.addEventListener('loadedmetadata', startBootAudio, { once: true });
-          a.load();
-        } else {
-          startBootAudio();
+      const startBootAudioSrc = (srcUrl) => {
+        try {
+          const a = new Audio(srcUrl);
+          a.volume = Math.max(0, Math.min(1, (Number(st.bgAudioVol ?? 70) || 70) / 100));
+          window.__AGY_BOOT_AUDIO__ = a;
+          const bStart = Math.max(0, Number(st.bootAudioStart) || 0);
+          const bEnd = Math.max(0, Number(st.bootAudioEnd) || 0);
+          const runAudio = () => {
+            if (bStart > 0) {
+              const seek = () => { try { a.currentTime = bStart; } catch (e) {} };
+              if (a.readyState >= 1) seek();
+              else a.addEventListener('loadedmetadata', seek, { once: true });
+            }
+            if (bEnd > bStart) {
+              a.addEventListener('timeupdate', () => {
+                if (a.currentTime >= bEnd) { try { a.pause(); } catch (e) {} }
+              });
+            }
+            a.play().catch(() => playWarmChord());
+          };
+          runAudio();
+        } catch (e) {
+          playWarmChord();
         }
-      } catch (e) {
-        playWarmChord();
+      };
+      const useCdpBoot = location.protocol !== 'http:' && location.protocol !== 'https:' && typeof cdpReadAsset === 'function' && /^https?:\/\/127\.0\.0\.1:\d+\//i.test(customBootAudio);
+      if (useCdpBoot) {
+        cdpReadAsset(customBootAudio).then((r) => startBootAudioSrc(r.blobUrl)).catch(() => playWarmChord());
+      } else {
+        startBootAudioSrc(customBootAudio);
       }
     } else {
       playWarmChord();
