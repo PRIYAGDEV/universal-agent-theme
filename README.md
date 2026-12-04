@@ -4,8 +4,6 @@ A dynamic background, boot screen, and frosted glass theme customizer for **Anti
 
 ![Antigravity Custom Theme Demo](docs/demo.webp)
 
-> Developed and extended from the open-source [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) project (MIT License).
-
 ---
 
 ## Architecture Overview
