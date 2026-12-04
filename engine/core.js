@@ -2567,19 +2567,19 @@
       }
       const startPlayback = () => {
         if (sSec > 0) {
-          try { audio.currentTime = sSec; } catch (e) {}
+          const seek = () => { try { audio.currentTime = sSec; } catch (e) {} };
+          if (audio.readyState >= 1) {
+            seek();
+          } else {
+            audio.addEventListener('loadedmetadata', seek, { once: true });
+          }
         }
         if (maxDurationMs > 0) {
           capTimer = setTimeout(cleanup, maxDurationMs);
         }
         audio.play().catch(cleanup);
       };
-      if (sSec > 0) {
-        audio.addEventListener('loadedmetadata', startPlayback, { once: true });
-        audio.load();
-      } else {
-        startPlayback();
-      }
+      startPlayback();
     } catch (e) {}
   }
 
