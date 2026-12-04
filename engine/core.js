@@ -1115,7 +1115,6 @@
     if (!opts.skipSave) {
       persistThemeConfig(st, Boolean(opts.debounceSave));
     }
-    syncBackgroundAudio(st);
 
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
@@ -2499,45 +2498,14 @@
     } catch (e) {}
   }
 
-  function syncBackgroundAudio(st) {
-    const enabled = Boolean(st && st.bgAudioEnabled && st.bgAudioUrl);
-    if (!enabled) {
-      if (window.__AGY_BG_AUDIO__) {
-        try { window.__AGY_BG_AUDIO__.pause(); } catch (e) {}
-      }
-      return;
-    }
+  function playAgentReplyAudio() {
+    const st = getState();
+    if (!st.bgAudioEnabled || !st.bgAudioUrl) return;
     const resolved = resolveMediaUrl(st.bgAudioUrl);
     if (!resolved) return;
-    let audio = window.__AGY_BG_AUDIO__;
-    if (!audio) {
-      audio = new Audio();
-      audio.loop = true;
-      window.__AGY_BG_AUDIO__ = audio;
-    }
-    if (audio.dataset.rawSrc !== resolved) {
-      audio.dataset.rawSrc = resolved;
-      audio.src = resolved;
-    }
-    const vol = Math.max(0, Math.min(1, (Number(st.bgAudioVol ?? 45) || 0) / 100));
-    audio.volume = vol;
-    if (!document.hidden && audio.paused) {
-      audio.play().catch(() => {
-        if (!window.__AGY_BG_AUDIO_UNLOCK__) {
-          window.__AGY_BG_AUDIO_UNLOCK__ = true;
-          const resume = () => {
-            window.__AGY_BG_AUDIO_UNLOCK__ = false;
-            const cur = getState();
-            if (cur.bgAudioEnabled && window.__AGY_BG_AUDIO__ && !document.hidden) {
-              window.__AGY_BG_AUDIO__.play().catch(() => {});
-            }
-          };
-          document.addEventListener('pointerdown', resume, { once: true });
-          document.addEventListener('keydown', resume, { once: true });
-        }
-      });
-    }
+    playOneShotTaskAudio(resolved, st.bgAudioVol);
   }
+  window.__ANTIGRAVITY_TEST_REPLY_AUDIO__ = () => playAgentReplyAudio();
 
   function playRandomTaskVoice(ignoreEnabled = false) {
     const st = getState();
@@ -2589,6 +2557,7 @@
       if (now - taskVoiceState.urlChangedAt < 1200) return;
       if (now - taskVoiceState.userCancelledAt < 1800) return;
       if (!curShell.querySelector('[data-testid="agent-response"]')) return;
+      playAgentReplyAudio();
       playRandomTaskVoice(false);
     }, 450);
   }

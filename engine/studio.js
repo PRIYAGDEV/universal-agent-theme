@@ -269,7 +269,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #f4f4f5; cursor: pointer;">
                   <input id="agy-bg-audio-toggle" type="checkbox" ${st.bgAudioEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Continuous Background Voice / Audio
+                  Agent Reply Voice / Audio
                 </label>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
@@ -285,10 +285,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <span id="agy-bg-audio-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bgAudioVol}%</span>
               </div>
               <div style="display: flex; align-items: center; gap: 6px;">
-                <input id="agy-bg-audio-url-input" type="url" value="${st.bgAudioUrl && /^https?:\/\//i.test(st.bgAudioUrl) ? escapeHtml(st.bgAudioUrl) : ''}" placeholder="Paste continuous audio link (https://...mp3/.ogg/.wav)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
+                <input id="agy-bg-audio-url-input" type="url" value="${st.bgAudioUrl && /^https?:\/\//i.test(st.bgAudioUrl) ? escapeHtml(st.bgAudioUrl) : ''}" placeholder="Paste audio link (https://...mp3/.ogg/.wav)" style="flex: 1; min-width: 140px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 8px; font-size: 11.5px;" />
                 <button id="agy-bg-audio-url-apply" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Apply</button>
               </div>
-              <div id="agy-bg-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bgAudioUrl ? `Looping: ${escapeHtml(deriveMediaName(st.bgAudioUrl, 'Background Audio'))}` : 'Paste an audio link or upload .mp3/.wav/.ogg/.m4a to loop continuously.'}</div>
+              <div id="agy-bg-audio-label" style="font-size: 11px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${st.bgAudioUrl ? `On reply: ${escapeHtml(deriveMediaName(st.bgAudioUrl, 'Reply Audio'))}` : 'Plays once when the agent finishes replying (paste link or upload audio).'}</div>
             </div>
           </div>
           <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
@@ -1125,8 +1125,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         if (!raw) return;
         applyTheme({ bgAudioUrl: raw, bgAudioEnabled: true });
         if (bgAudioToggle) bgAudioToggle.checked = true;
-        if (bgAudioLabel) bgAudioLabel.textContent = `Looping: ${deriveMediaName(raw, 'Linked Audio')}`;
-        if (uploadStatus) uploadStatus.textContent = 'Looping continuous background audio link!';
+        if (bgAudioLabel) bgAudioLabel.textContent = `On reply: ${deriveMediaName(raw, 'Linked Audio')}`;
+        if (uploadStatus) uploadStatus.textContent = 'Set agent reply audio link!';
       };
       bgAudioUrlApply.addEventListener('click', applyAudioUrl);
       bgAudioUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyAudioUrl(); } });
@@ -1156,8 +1156,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         bgAudioUpload.value = '';
         applyTheme({ bgAudioUrl: mediaUrl, bgAudioEnabled: true });
         if (bgAudioToggle) bgAudioToggle.checked = true;
-        if (bgAudioLabel) bgAudioLabel.textContent = `Looping: ${file.name}`;
-        if (uploadStatus) uploadStatus.textContent = 'Looping continuous background audio!';
+        if (bgAudioLabel) bgAudioLabel.textContent = `On reply: ${file.name}`;
+        if (uploadStatus) uploadStatus.textContent = 'Set agent reply audio!';
       });
     }
     if (bgAudioClear) {
