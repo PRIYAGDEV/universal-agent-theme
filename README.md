@@ -2,44 +2,43 @@
 
 A dynamic background, live-wallpaper, and frosted-glass theme engine for **AI coding agents, Electron IDEs, terminals, shell prompts, and web AI UIs**. Built in native Rust (`agy-theme.exe` and `agy-theme-daemon.exe`) with ultra-low memory usage, on-demand **Lazy HTTP** media streaming, and zero modifications to core application binaries (`app.asar`).
 
-![Antigravity Custom Theme Demo](docs/demo.webp)
+![Universal Agent Theme Demo](docs/demo.webp)
 
 ---
 
 ## Architecture Overview
 
-The system operates on a decoupled two-layer architecture to remain resilient across Antigravity updates:
+The system operates on a decoupled two-layer architecture to remain resilient across IDE, terminal, and agent updates:
 
-1. **Background Daemon & Rust HTTP Media Server (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon.exe`):**
+1. **Multi-IDE Background Daemon & Rust HTTP Media Server (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon.exe`):**
    - Compiled with `windows_subsystem = "windows"` so it runs silently without a console window—no `Node.js`, `Python`, or `wscript.exe` required.
-   - Automatically detects Antigravity's `DevToolsActivePort`, attaching only to valid UI pages (`https://127.0.0.1:*`, `workbench`, `launchpad`) while completely ignoring local dev servers (`http://127.0.0.1:*`).
+   - Automatically discovers `DevToolsActivePort` across **Antigravity, Cursor, VS Code, Windsurf, Kiro, Trae, and Claude Desktop**, attaching only to valid UI/workbench pages (`https://127.0.0.1:*`, `vscode-file://`, `app://`, `https://claude.ai`, `workbench`, `launchpad`) while ignoring local dev servers (`http://127.0.0.1:*`).
    - Enables `Page.setBypassCSP({ enabled: true })`, skips `Runtime.enable` to minimize V8 heap retention, and cleans up stale `Page.removeScriptToEvaluateOnNewDocument` entries before re-injecting.
    - Hosts a local HTTP Media Server via `std::net::TcpListener` on `127.0.0.1:47821` (or `AGY_MEDIA_PORT`) serving `/assets/*` and `/user_media/*` in 64 KiB streams, supporting `Range 206` for video, `Cache-Control: public, max-age=86400`, `/user_media_list`, `POST /upload` (64 KiB streaming MD5 deduplication), and `POST /delete_media`.
-   - Watches `dist/theme_payload.js` by `(modified, len)` for timely hot-reloading, persists settings via `Runtime.addBinding` (`agySaveThemeConfig`) with atomic writes to `theme_config.json`, and syncs deltas (`skipSave: true`) across windows.
+   - Watches `dist/theme_payload.js` by `(modified, len)` for hot-reloading, persists settings via `Runtime.addBinding` (`agySaveThemeConfig`) with atomic writes to `theme_config.json`, and syncs deltas (`skipSave: true`) across windows.
 
-2. **Runtime Theme Engine (`engine/core.js`, `engine/boot.js`, `engine/studio.js`, `engine/reveal.js`) & Lazy HTTP Bundler (`src/builder.rs`):**
-   - `agy-theme.exe build` bundles `themes/themes.json` + `engine/*.js` into a lightweight `dist/theme_payload.js`: only small SVGs and 3 Mali WOFF2 font subsets are inlined; all wallpapers, MP4 videos, starfield images, icons, and voices stay as relative paths loaded on demand via the HTTP Media Server.
-   - `engine/core.js` maintains **0 global `:has()` selectors** and **0 global live `backdrop-filter: blur(...)`**, uses `ResizeObserver` instead of polling in `tick()`, uses `blob:` URLs with LRU revocation, pauses `<video>` when `document.hidden`, and pre-bakes frosted glass layers on an offscreen canvas (`syncPrebakedGlass`).
+2. **Runtime Engine (`engine/*.js`), Lazy HTTP Bundler (`src/builder.rs`) & Universal Exporters (`src/exporters.rs`):**
+   - `agy-theme.exe build` bundles `themes/themes.json` + `engine/*.js` into a lightweight `dist/theme_payload.js`—only small SVGs and 3 Mali WOFF2 font subsets are inlined; wallpapers, MP4 videos, starfield images, icons, and voices load on demand via the HTTP Media Server.
+   - `agy-theme.exe apply [--preset <name>]` converts video presets into live looping animated GIFs (`ffmpeg`) for **Windows Terminal** & **WezTerm**, generates **Alacritty**, **Starship**, and **PowerShell (`PSReadLine`)** palettes for terminal CLI agents (`omp`, Claude Code, Codex, Gemini CLI), and exports a **Tampermonkey/Violentmonkey userscript** for **ChatGPT, Claude, and Gemini** web UIs.
+   - `engine/core.js` maintains **0 global `:has()` selectors** and **0 global live `backdrop-filter: blur(...)`**, uses `ResizeObserver` instead of polling, revokes `blob:` URLs via LRU, pauses `<video>` when `document.hidden`, and pre-bakes frosted glass layers on an offscreen canvas (`syncPrebakedGlass`).
 
 ---
 
 ## Key Features
 
+- **Universal Target Coverage:** Themes Electron IDEs & desktop agents via CDP, **live animated GIFs** in Windows Terminal & WezTerm behind CLI agents, shell prompts (Starship & PowerShell), Alacritty, and Web AI UIs.
 - **Separate Static Image & Live Video Modes:** Independently manages uploaded images and videos; automatically saves history when selecting new files, with live previews and per-item deletion from disk.
 - **Included Presets:** `Red Autumn Ronin` (`themes/assets/red-autumn-ronin.mp4`), `Ronin Crimson Dusk` (`themes/assets/red-autumn-ronin-poster.webp`), `Ember Slate` (pure-CSS dark obsidian), and `Shoji Daylight` (pure-CSS light glass).
 - **Sketch Reveal Effect:** Extracts edges directly from the current video frame or wallpaper using multi-channel edge detection and curve smoothing.
-- **Boot HUD:** Starfield startup sequence with 4 Arisu-Tawa voice clips, toggleable or replayable from the settings modal.
-- **Custom Greetings:** Edit a list of random greeting lines shown on empty chat screens using offline-bundled Mali handwriting fonts.
-- **Task Completion Voice:** Supports uploading multiple audio files (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`), playing a random clip when a task completes and releasing the audio object immediately afterward.
-- **Chat Frame & Avatar Customization:** Customize the composer frame, message bubbles, User/Agent avatars (auto-compressed to WebP), background dimming, and glass blur.
+- **Boot HUD & Custom Greetings:** Toggleable starfield startup sequence, custom greeting lines with offline-bundled Mali handwriting fonts, and random task-completion voice clips.
 
 ---
 
 ## System Requirements
 
-- **Antigravity** running with a CDP debugging port (`DevToolsActivePort`; the `install` command automatically adds `--remote-debugging-port=0` to shortcuts if missing).
-- **To run on Windows / macOS / Linux:** Only the binaries in `target/release/` (`agy-theme.exe` + `agy-theme-daemon.exe`) are needed—**no Node.js or Python required at runtime**.
-- **Rust toolchain (`cargo` / `rustc`)** is only needed when compiling from source.
+- **For Electron IDEs / Desktop Agents:** Any supported app running with `--remote-debugging-port=0` (`DevToolsActivePort`; `install` patches shortcuts automatically).
+- **For Terminals & Shell:** Windows Terminal, WezTerm, Alacritty, Starship, or PowerShell (optional `ffmpeg` on PATH to auto-convert `.mp4` presets into live `.gif` terminal backgrounds).
+- **Runtime:** Only `target/release/` binaries (`agy-theme.exe` + `agy-theme-daemon.exe`) are needed—**no Node.js or Python required**. Rust (`cargo` / `rustc`) is only needed when compiling from source.
 
 ---
 

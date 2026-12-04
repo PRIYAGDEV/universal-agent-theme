@@ -1,11 +1,11 @@
 ---
-name: antigravity-custom-theme
-description: Use when the user wants to design, customize, install, update, or troubleshoot an Antigravity IDE or Manager visual theme from a wallpaper image, color palette, aesthetic mood, or preset.
+name: universal-agent-theme
+description: Use when the user wants to design, customize, install, update, or troubleshoot visual themes across coding agents, Electron IDEs (Antigravity, Cursor, VS Code, Windsurf, Kiro, Trae, Claude Desktop), terminals (Windows Terminal, WezTerm, Alacritty), shell prompts, and web AI UIs.
 ---
 
-# Antigravity Custom Theme Skill
+# Universal Agent Theme Skill
 
-Creates and applies custom glassmorphic themes (wallpapers, cohesive palettes, custom composer ornaments, pre-baked glass panels, and split-browser-safe overlays) to Antigravity without modifying application binaries.
+Creates and applies custom glassmorphic themes and live animated wallpapers across Electron IDEs/agents, terminals, shell prompts, and web AI UIs without modifying application binaries.
 
 ## Repository Layout
 
