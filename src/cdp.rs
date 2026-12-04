@@ -192,11 +192,14 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             {
                 return false;
             }
-            // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
+            // Attach to IDE/agent UI pages (Antigravity, Cursor, VS Code, Windsurf, Claude Desktop),
             // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
             t.url.starts_with("https://127.0.0.1:")
                 || t.url.contains("workbench")
                 || t.url.contains("launchpad")
+                || t.url.starts_with("vscode-file://")
+                || t.url.starts_with("app://")
+                || t.url.starts_with("https://claude.ai")
         })
         .collect()
 }

@@ -1,6 +1,6 @@
-# Antigravity Custom Theme Mod — Tawa Rust Edition
+# Universal Agent Theme
 
-A dynamic background, boot screen, and frosted glass theme customizer for **Antigravity** that works without modifying core application files (`app.asar`). **Tawa Rust Edition** completely replaces the legacy Node.js daemon, Python bundler, and VBS scripts with two native executables (`agy-theme.exe` and `agy-theme-daemon.exe`) featuring ultra-low memory usage and on-demand resource loading (**Lazy HTTP**).
+A dynamic background, live-wallpaper, and frosted-glass theme engine for **AI coding agents, Electron IDEs, terminals, shell prompts, and web AI UIs**. Built in native Rust (`agy-theme.exe` and `agy-theme-daemon.exe`) with ultra-low memory usage, on-demand **Lazy HTTP** media streaming, and zero modifications to core application binaries (`app.asar`).
 
 ![Antigravity Custom Theme Demo](docs/demo.webp)
 

@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 fn print_help() {
     println!(
-        r#"agy-theme v{} — Ultra-Fast, Low-RAM Rust Custom Theme Engine for Antigravity (Tawa Edition)
+        r#"agy-theme v{} — Universal Rust Theme Engine for Coding Agents, IDEs & Terminals
 
 USAGE:
   agy-theme <COMMAND> [OPTIONS]
