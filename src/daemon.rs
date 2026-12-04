@@ -293,6 +293,12 @@ fn run_session_loop(
         "Runtime.addBinding",
         json!({ "name": "agySaveThemeConfig" }),
     );
+    let _ = send_cdp(
+        &mut ws,
+        &mut next_id,
+        "Runtime.addBinding",
+        json!({ "name": "agyReadAsset" }),
+    );
     if let Err(e) = inject_full(
         &mut ws,
         &mut next_id,
@@ -369,6 +375,79 @@ fn run_session_loop(
                 }
 
                 let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
+                if method == "Runtime.bindingCalled"
+                    && msg.pointer("/params/name").and_then(Value::as_str)
+                        == Some("agyReadAsset")
+                {
+                    let raw_payload = msg
+                        .pointer("/params/payload")
+                        .and_then(Value::as_str)
+                        .unwrap_or("{}");
+                    if let Ok(req_val) = serde_json::from_str::<Value>(raw_payload) {
+                        let req_id = req_val.get("id").and_then(Value::as_str).unwrap_or("");
+                        let raw_path = req_val.get("path").and_then(Value::as_str).unwrap_or("");
+                        let rel = raw_path.split('?').next().unwrap_or("").trim();
+                        let rel = if let Some(idx) = rel.find("/assets/") {
+                            &rel[idx + 1..]
+                        } else if let Some(idx) = rel.find("/user_media/") {
+                            &rel[idx + 1..]
+                        } else if let Some(idx) = rel.find("/engine/") {
+                            &rel[idx + 1..]
+                        } else {
+                            rel.trim_start_matches("./").trim_start_matches('/')
+                        };
+                        let safe = !rel.is_empty() && !rel.contains("..") && !rel.contains('\\');
+                        let target_file = if safe && rel.starts_with("engine/") {
+                            Some(paths.root.join(rel))
+                        } else if safe && (rel.starts_with("assets/") || rel.starts_with("user_media/")) {
+                            Some(paths.themes_dir.join(rel))
+                        } else {
+                            None
+                        };
+                        let (mime, b64) = match target_file.and_then(|p| fs::read(p).ok()) {
+                            Some(bytes) => {
+                                use base64::Engine as _;
+                                let m = if rel.ends_with(".mp4") {
+                                    "video/mp4"
+                                } else if rel.ends_with(".webm") {
+                                    "video/webm"
+                                } else if rel.ends_with(".webp") {
+                                    "image/webp"
+                                } else if rel.ends_with(".png") {
+                                    "image/png"
+                                } else if rel.ends_with(".jpg") || rel.ends_with(".jpeg") {
+                                    "image/jpeg"
+                                } else if rel.ends_with(".gif") {
+                                    "image/gif"
+                                } else if rel.ends_with(".mp3") {
+                                    "audio/mpeg"
+                                } else if rel.ends_with(".js") {
+                                    "application/javascript"
+                                } else {
+                                    "application/octet-stream"
+                                };
+                                (m, base64::engine::general_purpose::STANDARD.encode(&bytes))
+                            }
+                            None => ("", String::new()),
+                        };
+                        let id_json = serde_json::to_string(req_id).unwrap_or_else(|_| "\"\"".into());
+                        let mime_json = serde_json::to_string(mime).unwrap_or_else(|_| "\"\"".into());
+                        let b64_json = serde_json::to_string(&b64).unwrap_or_else(|_| "\"\"".into());
+                        let expr = format!(
+                            "window.__AGY_CDP_RESOLVE__ && window.__AGY_CDP_RESOLVE__({id_json}, {mime_json}, {b64_json});"
+                        );
+                        let _ = send_cdp(
+                            &mut ws,
+                            &mut next_id,
+                            "Runtime.evaluate",
+                            json!({
+                                "expression": expr,
+                                "returnByValue": false
+                            }),
+                        );
+                    }
+                    continue;
+                }
                 if method == "Runtime.bindingCalled"
                     && msg.pointer("/params/name").and_then(Value::as_str)
                         == Some("agySaveThemeConfig")
