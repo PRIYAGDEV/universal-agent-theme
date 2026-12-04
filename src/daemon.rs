@@ -1,5 +1,5 @@
 use crate::builder::{build_payload, BuildOptions};
-use crate::cdp::{connect_ws, fetch_targets, filter_antigravity_pages, CdpTarget};
+use crate::cdp::{connect_ws, fetch_targets, filter_supported_pages, HostKind, CdpTarget};
 use crate::config::{append_log, read_config, save_config_merge};
 use crate::media::{scan_user_media, Md5Cache, MediaServer};
 use crate::paths::{discover_all_port_infos, resolve_port_file, AppPaths};
@@ -89,6 +89,7 @@ fn preferred_media_port() -> u16 {
 /// Reads config, user media inventory, and dist/theme_payload.js on-demand so large payloads are never held in idle RAM.
 fn build_injected_source(
     paths: &AppPaths,
+    host: HostKind,
     md5_cache: &Md5Cache,
     media_port: u16,
     missing_logged: &AtomicBool,
@@ -141,6 +142,8 @@ fn build_injected_source(
     out.push_str(&cfg_json);
     out.push_str(";\nwindow.__AGY_USER_MEDIA__ = ");
     out.push_str(&media_json);
+    out.push_str(";\nwindow.__AGY_HOST__ = ");
+    out.push_str(&serde_json::to_string(host.as_str()).unwrap_or_else(|_| "\"antigravity\"".into()));
     out.push_str(";\n");
     out.push_str(&payload_code);
     Some(out)
@@ -148,6 +151,7 @@ fn build_injected_source(
 
 fn spawn_session(
     target: CdpTarget,
+    host: HostKind,
     paths: Arc<AppPaths>,
     md5_cache: Md5Cache,
     media_port: u16,
@@ -176,6 +180,7 @@ fn spawn_session(
     let res = builder.spawn(move || {
         run_session_loop(
             target,
+            host,
             rx,
             &paths,
             &md5_cache,
@@ -196,6 +201,7 @@ fn spawn_session(
 #[allow(clippy::too_many_arguments)]
 fn run_session_loop(
     target: CdpTarget,
+    host: HostKind,
     rx: Receiver<SessionCmd>,
     paths: &AppPaths,
     md5_cache: &Md5Cache,
@@ -238,7 +244,7 @@ fn run_session_loop(
                        pending_doc_script_call_id: &mut Option<u64>|
      -> Result<()> {
         let Some(src) =
-            build_injected_source(paths, md5_cache, media_port, missing_logged, echo_stdout)
+            build_injected_source(paths, host, md5_cache, media_port, missing_logged, echo_stdout)
         else {
             return Ok(());
         };
@@ -472,7 +478,6 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         opts.echo_stdout,
     );
 
-    let mut last_port: Option<u16> = None;
     let mut last_payload_stamp = file_stamp(&paths.payload_js);
     let mut last_themes_stamp = file_stamp(&paths.themes_json);
     let mut last_engine_stamp = file_stamp(&paths.engine_js);
@@ -546,45 +551,47 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
 
         if last_scan.elapsed() >= Duration::from_millis(1500) {
             last_scan = Instant::now();
-            let port_infos = discover_all_port_infos();
-            if !port_infos.is_empty() {
-                last_port = Some(port_infos[0].port);
-                let mut all_pages: Vec<CdpTarget> = Vec::new();
-                for info in &port_infos {
-                    if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
-                        all_pages.extend(filter_antigravity_pages(targets));
+            let infos = discover_all_port_infos();
+            let mut live: Vec<(CdpTarget, HostKind)> = Vec::new();
+            for info in &infos {
+                let hint = HostKind::from_port_file(&info.port_file);
+                if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
+                    for page in filter_supported_pages(targets, hint) {
+                        let host = crate::cdp::classify_target(&page, hint).unwrap_or(HostKind::Other);
+                        live.push((page, host));
                     }
                 }
-                let live_ids: HashSet<String> = all_pages.iter().map(|p| p.id.clone()).collect();
+            }
 
-                {
-                    let mut map = sessions.lock().unwrap();
-                    let stale_ids: Vec<String> = map
-                        .keys()
-                        .filter(|id| !live_ids.contains(*id))
-                        .cloned()
-                        .collect();
-                    for id in stale_ids {
-                        if let Some(tx) = map.remove(&id) {
-                            let _ = tx.send(SessionCmd::Close);
-                        }
+            let live_ids: HashSet<String> = live.iter().map(|(p, _)| p.id.clone()).collect();
+            {
+                let mut map = sessions.lock().unwrap();
+                let stale_ids: Vec<String> = map
+                    .keys()
+                    .filter(|id| !live_ids.contains(*id))
+                    .cloned()
+                    .collect();
+                for id in stale_ids {
+                    if let Some(tx) = map.remove(&id) {
+                        let _ = tx.send(SessionCmd::Close);
                     }
                 }
+            }
 
-                for page in all_pages {
-                    spawn_session(
-                        page,
-                        Arc::clone(&paths),
-                        Arc::clone(&md5_cache),
-                        media_port,
-                        Arc::clone(&sessions),
-                        Arc::clone(&missing_logged),
-                        opts.echo_stdout,
-                    );
-                }
-            } else if last_port.is_some() {
-                close_all_sessions(&sessions);
-                last_port = None;
+            for (page, host) in live {
+                spawn_session(
+                    page,
+                    host,
+                    Arc::clone(&paths),
+                    Arc::clone(&md5_cache),
+                    media_port,
+                    Arc::clone(&sessions),
+                    Arc::clone(&missing_logged),
+                    opts.echo_stdout,
+                );
+            }
+
+            if infos.is_empty() {
                 trim_working_set();
             }
         }

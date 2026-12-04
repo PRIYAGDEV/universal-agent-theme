@@ -45,6 +45,11 @@
     return promise;
   }
 
+  // Host identity is injected by the Rust daemon (`window.__AGY_HOST__`). Antigravity keeps the
+  // full engine; other Electron agents also get the generic workbench skin below.
+  const HOST = (typeof window.__AGY_HOST__ === 'string' && window.__AGY_HOST__) || 'antigravity';
+  const IS_ANTIGRAVITY = HOST === 'antigravity';
+
   const STORAGE_THEME = 'agy_theme_v3';
   const STORAGE_BUBBLE = 'agy_bubble_v3';
   const STORAGE_INPUT = 'agy_input_v3';
@@ -1847,6 +1852,7 @@
   }
 
   function removeCustomTheme() {
+    removeGenericHostSkin();
     clearTitleBarTimers();
     clearRevealRaf();
     teardownBootOverlay();
@@ -1942,9 +1948,106 @@
   window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__ = removeCustomTheme;
   window.__ANTIGRAVITY_OPEN_THEME_MODAL__ = openCustomThemeModal;
 
+  function genericMediaUrl(rel) {
+    if (!rel) return '';
+    if (/^(data:|https?:|blob:)/i.test(rel)) return rel;
+    const base = window.__AGY_MEDIA_BASE_URL__ || '';
+    return base ? `${base}/${String(rel).replace(/^\/+/, '')}` : rel;
+  }
+
+  function removeGenericHostSkin() {
+    const layer = document.getElementById('agy-generic-bg');
+    if (layer) layer.remove();
+    const style = document.getElementById('agy-generic-host-style');
+    if (style) style.remove();
+    try { delete document.documentElement.dataset.agyGenericTheme; } catch (e) {}
+    window.__AGY_GENERIC_SIG__ = '';
+  }
+
+  // Universal skin for VS Code / Cursor / Windsurf / Kiro / Trae / VSCodium / Claude:
+  // workbench-wide surfaces only, so it never depends on Antigravity selectors.
+  function applyGenericHostSkin(stateOverride) {
+    if (IS_ANTIGRAVITY) return;
+    const st = stateOverride || getState();
+    const th = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const accent = th.primary || '#8b5cf6';
+    const line = th.borderColor || 'rgba(255,255,255,0.12)';
+    const tint = `rgba(${th.overlayRgb || '12, 10, 18'}, 0.72)`;
+    const wallpaper = st.wpEnabled ? genericMediaUrl(th.wallpaper) : '';
+    const video = st.wpEnabled && st.wpMode === 'video' ? genericMediaUrl(th.wallpaperVideo) : '';
+    const sig = [HOST, st.themeName, wallpaper, video, accent, line, tint].join('|');
+    if (window.__AGY_GENERIC_SIG__ === sig) return;
+
+    let layer = document.getElementById('agy-generic-bg');
+    if (!wallpaper && !video) {
+      if (layer) layer.remove();
+    } else {
+      const wantVideo = Boolean(video);
+      if (!layer) {
+        layer = document.createElement(wantVideo ? 'video' : 'div');
+        layer.id = 'agy-generic-bg';
+        if (wantVideo) {
+          layer.autoplay = true;
+          layer.loop = true;
+          layer.muted = true;
+          layer.playsInline = true;
+        }
+        Object.assign(layer.style, {
+          position: 'fixed',
+          inset: '0',
+          width: '100vw',
+          height: '100vh',
+          objectFit: 'cover',
+          objectPosition: th.bgPosition || 'center center',
+          zIndex: '-2',
+          pointerEvents: 'none',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center center'
+        });
+        (document.body || document.documentElement).appendChild(layer);
+      }
+      if (wantVideo) {
+        if (layer.tagName !== 'VIDEO') {
+          layer.remove();
+          window.__AGY_GENERIC_SIG__ = '';
+          return applyGenericHostSkin(st);
+        }
+        if (layer.src !== video) layer.src = video;
+      } else {
+        layer.style.backgroundImage = `url("${wallpaper}")`;
+      }
+    }
+
+    let style = document.getElementById('agy-generic-host-style');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'agy-generic-host-style';
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = `
+      :root { --agy-accent: ${accent}; }
+      body { background: transparent !important; }
+      .monaco-workbench, .monaco-workbench .part, .monaco-workbench .sidebar,
+      .monaco-workbench .activitybar, .monaco-workbench .statusbar { background-color: ${tint} !important; }
+      .monaco-workbench .editor .monaco-editor,
+      .monaco-workbench .editor .monaco-editor-background,
+      .monaco-workbench .editor .margin { background-color: transparent !important; }
+      .monaco-workbench .part.titlebar, .monaco-workbench .titlebar { background-color: transparent !important; }
+      .monaco-workbench .part.editor > .content .editor-group-container > .title {
+        border-bottom: 1px solid ${line};
+      }
+      .monaco-workbench .part.editor > .content .editor-group-container.active > .title {
+        border-bottom: 1px solid ${accent};
+      }
+    `;
+    document.documentElement.dataset.agyGenericTheme = '1';
+    window.__AGY_GENERIC_SIG__ = sig;
+  }
+
   function bootstrapEngineDom() {
     applyTheme();
     mountBootSequence(false);
+    applyGenericHostSkin();
   }
   if (document.body && document.head) {
     bootstrapEngineDom();
@@ -2426,6 +2529,7 @@
     syncMarkdownTableWrappers();
     syncEmptyGreeting();
     syncTaskCompletionVoice();
+    applyGenericHostSkin();
   }
 
   function scheduleTick(mutations) {
@@ -2448,11 +2552,16 @@
     }
     if (window.__AGY_TICK_RAF__ || window.__AGY_TICK_TIMER__) return;
     if (!document.getElementById('agy-custom-theme-sidebar-btn')) {
-      window.__AGY_TICK_RAF__ = requestAnimationFrame(() => {
-        window.__AGY_TICK_RAF__ = 0;
+      // Bounded retry: a rAF retry spins at 60 fps whenever the sidebar is not mounted yet.
+      const retries = window.__AGY_SIDEBAR_RETRIES__ || 0;
+      if (retries >= 20) return;
+      window.__AGY_SIDEBAR_RETRIES__ = retries + 1;
+      window.__AGY_TICK_TIMER__ = setTimeout(() => {
+        window.__AGY_TICK_TIMER__ = 0;
         tick(false);
-      });
+      }, 400);
     } else {
+      window.__AGY_SIDEBAR_RETRIES__ = 0;
       window.__AGY_TICK_TIMER__ = setTimeout(() => {
         window.__AGY_TICK_TIMER__ = 0;
         tick(false);

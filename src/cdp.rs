@@ -1,10 +1,11 @@
-use crate::paths::read_port_info;
+use crate::paths::discover_all_port_infos;
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -22,7 +23,7 @@ pub struct CdpTarget {
 
 #[derive(Debug, Clone)]
 pub struct VerifyOutcome {
-    pub port: u16,
+    pub ports: Vec<u16>,
     pub results: Vec<Value>,
     pub themed_count: usize,
     pub total_count: usize,
@@ -47,8 +48,9 @@ pub const INSPECT_EXPR: &str = r#"(() => {
     const modalHasLiveBlur = modalEl ? /blur\(/i.test(getComputedStyle(modalEl).backdropFilter || '') : false;
     return {
         url: location.href,
+        host: window.__AGY_HOST__ || 'antigravity',
         viewport: { width: window.innerWidth, height: window.innerHeight },
-        themeActive: Boolean(styleEl),
+        themeActive: Boolean(styleEl) || document.documentElement.dataset.agyGenericTheme === '1',
         activeTheme: localStorage.getItem('agy_theme_v3') || null,
         shellFound: Boolean(shellEl),
         shellBgImagePresent: shellEl ? getComputedStyle(shellEl).backgroundImage !== 'none' : false,
@@ -179,28 +181,123 @@ pub fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
+/// Electron agent hosts the daemon can attach to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostKind {
+    Antigravity,
+    VsCode,
+    Cursor,
+    Windsurf,
+    Kiro,
+    Trae,
+    VSCodium,
+    Claude,
+    Other,
+}
+
+impl HostKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            HostKind::Antigravity => "antigravity",
+            HostKind::VsCode => "vscode",
+            HostKind::Cursor => "cursor",
+            HostKind::Windsurf => "windsurf",
+            HostKind::Kiro => "kiro",
+            HostKind::Trae => "trae",
+            HostKind::VSCodium => "vscodium",
+            HostKind::Claude => "claude",
+            HostKind::Other => "other",
+        }
+    }
+
+    pub fn is_vscode_family(self) -> bool {
+        matches!(
+            self,
+            HostKind::VsCode
+                | HostKind::Cursor
+                | HostKind::Windsurf
+                | HostKind::Kiro
+                | HostKind::Trae
+                | HostKind::VSCodium
+        )
+    }
+
+    /// Host identity from a `DevToolsActivePort` path (`.../Cursor/DevToolsActivePort`).
+    pub fn from_port_file(path: &Path) -> Option<HostKind> {
+        for comp in path.components() {
+            let name = comp.as_os_str().to_string_lossy().to_ascii_lowercase();
+            let hit = match name.as_str() {
+                "antigravity" => Some(HostKind::Antigravity),
+                "code" | "code - insiders" => Some(HostKind::VsCode),
+                "cursor" => Some(HostKind::Cursor),
+                "windsurf" => Some(HostKind::Windsurf),
+                "kiro" => Some(HostKind::Kiro),
+                "trae" => Some(HostKind::Trae),
+                "vscodium" => Some(HostKind::VSCodium),
+                "claude" => Some(HostKind::Claude),
+                _ => None,
+            };
+            if hit.is_some() {
+                return hit;
+            }
+        }
+        None
+    }
+}
+
+/// Classifies a page target, rejecting dev servers, DevTools, extension and data pages.
+pub fn classify_target(t: &CdpTarget, hint: Option<HostKind>) -> Option<HostKind> {
+    if t.target_type != "page" || t.web_socket_debugger_url.is_empty() {
+        return None;
+    }
+    let url = t.url.as_str();
+    if url.starts_with("devtools://")
+        || url.starts_with("chrome-extension://")
+        || url.starts_with("data:")
+    {
+        return None;
+    }
+    // VS Code and its derivatives serve the workbench from a custom scheme; extension
+    // webviews and settings pages share it, so only the workbench renderer is attached.
+    if url.starts_with("vscode-file://") {
+        if url.contains("workbench") {
+            return Some(hint.filter(|h| h.is_vscode_family()).unwrap_or(HostKind::VsCode));
+        }
+        return None;
+    }
+    // Packaged Electron apps (desktop agents) load from `app://`; only trust them once the
+    // port file identified a supported host.
+    if url.starts_with("app://") {
+        return hint.filter(|h| *h != HostKind::Antigravity);
+    }
+    // Claude Desktop's renderer can be served from its web origin.
+    if url.starts_with("https://claude.ai") {
+        return Some(hint.unwrap_or(HostKind::Claude));
+    }
+    // Antigravity serves its workbench over loopback HTTPS; plain `http://127.0.0.1:*`
+    // dev servers never qualify.
+    let loopback_https = url.starts_with("https://127.0.0.1:")
+        || url.starts_with("https://127.0.0.1/")
+        || url.starts_with("https://localhost:")
+        || url.starts_with("https://localhost/");
+    if loopback_https {
+        let title = t.title.to_ascii_lowercase();
+        if hint == Some(HostKind::Antigravity)
+            || title.contains("antigravity")
+            || url.contains("workbench")
+            || url.contains("launchpad")
+        {
+            return Some(HostKind::Antigravity);
+        }
+        return None;
+    }
+    None
+}
+
+pub fn filter_supported_pages(targets: Vec<CdpTarget>, hint: Option<HostKind>) -> Vec<CdpTarget> {
     targets
         .into_iter()
-        .filter(|t| {
-            if t.target_type != "page" || t.web_socket_debugger_url.is_empty() {
-                return false;
-            }
-            if t.url.starts_with("devtools://")
-                || t.url.starts_with("chrome-extension://")
-                || t.url.starts_with("data:")
-            {
-                return false;
-            }
-            // Attach to IDE/agent UI pages (Antigravity, Cursor, VS Code, Windsurf, Claude Desktop),
-            // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
-            t.url.starts_with("https://127.0.0.1:")
-                || t.url.contains("workbench")
-                || t.url.contains("launchpad")
-                || t.url.starts_with("vscode-file://")
-                || t.url.starts_with("app://")
-                || t.url.starts_with("https://claude.ai")
-        })
+        .filter(|t| classify_target(t, hint).is_some())
         .collect()
 }
 
@@ -268,100 +365,124 @@ pub fn evaluate_once(
 }
 
 pub fn verify_live() -> Result<VerifyOutcome> {
-    let info = read_port_info().ok_or_else(|| {
-        format!(
+    let infos = discover_all_port_infos();
+    if infos.is_empty() {
+        return Err(format!(
             "DevToolsActivePort not found at: {}",
             crate::paths::resolve_port_file().display()
-        )
-    })?;
-
-    let targets = fetch_targets(info.port, Duration::from_millis(2500))?;
-    let pages = filter_antigravity_pages(targets);
-    if pages.is_empty() {
-        return Err(format!(
-            "No Antigravity CDP page targets found on port {}.",
-            info.port
         )
         .into());
     }
 
-    let mut results = Vec::with_capacity(pages.len());
+    let mut results: Vec<Value> = Vec::new();
+    let mut ports: Vec<u16> = Vec::new();
     let mut themed_count = 0usize;
+    let mut total_count = 0usize;
     let mut has_live_blur = false;
     let mut has_has_selector = false;
 
-    for page in &pages {
-        let mut report = evaluate_once(
-            &page.web_socket_debugger_url,
-            INSPECT_EXPR,
-            true,
-            true,
-            Duration::from_secs(4),
-        )?;
-        let active = report
-            .get("themeActive")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let live_blur = report
-            .get("hasLiveBlurRule")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-            || report
-                .get("styleHasLiveBlur")
-                .and_then(Value::as_bool)
-                .unwrap_or(false)
-            || report
-                .get("modalHasLiveBlur")
+    for info in &infos {
+        let hint = HostKind::from_port_file(&info.port_file);
+        let Ok(targets) = fetch_targets(info.port, Duration::from_millis(2500)) else {
+            continue;
+        };
+        let pages = filter_supported_pages(targets, hint);
+        if pages.is_empty() {
+            continue;
+        }
+        ports.push(info.port);
+        total_count += pages.len();
+
+        for page in &pages {
+            let mut report = evaluate_once(
+                &page.web_socket_debugger_url,
+                INSPECT_EXPR,
+                true,
+                true,
+                Duration::from_secs(4),
+            )?;
+            let active = report
+                .get("themeActive")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-        let has_count = report
-            .get("hasSelectorCount")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
-        if active {
-            themed_count += 1;
-            if live_blur {
-                has_live_blur = true;
+            let live_blur = report
+                .get("hasLiveBlurRule")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                || report
+                    .get("styleHasLiveBlur")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+                || report
+                    .get("modalHasLiveBlur")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+            let has_count = report
+                .get("hasSelectorCount")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            if active {
+                themed_count += 1;
+                if live_blur {
+                    has_live_blur = true;
+                }
+                if has_count > 0 {
+                    has_has_selector = true;
+                }
             }
-            if has_count > 0 {
-                has_has_selector = true;
+            if let Some(obj) = report.as_object_mut() {
+                obj.insert("id".into(), Value::String(page.id.clone()));
+                obj.insert("title".into(), Value::String(page.title.clone()));
+                obj.insert(
+                    "host".into(),
+                    Value::String(
+                        classify_target(page, hint)
+                            .map(HostKind::as_str)
+                            .unwrap_or("other")
+                            .to_string(),
+                    ),
+                );
             }
+            results.push(report);
         }
-        if let Some(obj) = report.as_object_mut() {
-            obj.insert("id".into(), Value::String(page.id.clone()));
-            obj.insert("title".into(), Value::String(page.title.clone()));
-        }
-        results.push(report);
+    }
+
+    if results.is_empty() {
+        return Err(
+            "No supported CDP page targets found for Antigravity, VS Code, Cursor, Windsurf, Kiro, Trae or VSCodium."
+                .into(),
+        );
     }
 
     Ok(VerifyOutcome {
-        port: info.port,
+        ports,
         results,
         themed_count,
-        total_count: pages.len(),
+        total_count,
         has_live_blur,
         has_has_selector,
     })
 }
 
 pub fn cleanup_open_pages() -> Result<usize> {
-    let Some(info) = read_port_info() else {
-        return Ok(0);
-    };
-    let targets = fetch_targets(info.port, Duration::from_millis(2000))?;
-    let pages = filter_antigravity_pages(targets);
     let mut cleared = 0usize;
-    for page in pages {
-        if evaluate_once(
-            &page.web_socket_debugger_url,
-            REMOVE_THEME_EXPR,
-            false,
-            false,
-            Duration::from_millis(2500),
-        )
-        .is_ok()
-        {
-            cleared += 1;
+    for info in discover_all_port_infos() {
+        let hint = HostKind::from_port_file(&info.port_file);
+        let Ok(targets) = fetch_targets(info.port, Duration::from_millis(2000)) else {
+            continue;
+        };
+        for page in filter_supported_pages(targets, hint) {
+            if evaluate_once(
+                &page.web_socket_debugger_url,
+                REMOVE_THEME_EXPR,
+                false,
+                false,
+                Duration::from_millis(2500),
+            )
+            .is_ok()
+            {
+                cleared += 1;
+            }
         }
     }
     Ok(cleared)
@@ -375,48 +496,55 @@ mod tests {
     use std::thread;
 
     #[test]
-    fn filters_only_antigravity_ui_pages() {
+    fn filters_supported_hosts_and_rejects_dev_servers() {
+        let page = |id: &str, title: &str, url: &str| CdpTarget {
+            id: id.into(),
+            target_type: "page".into(),
+            title: title.into(),
+            url: url.into(),
+            web_socket_debugger_url: format!("ws://127.0.0.1:9000/devtools/page/{id}"),
+        };
         let targets = vec![
-            CdpTarget {
-                id: "1".into(),
-                target_type: "page".into(),
-                title: "UI".into(),
-                url: "https://127.0.0.1:53265/".into(),
-                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/1".into(),
-            },
-            CdpTarget {
-                id: "2".into(),
-                target_type: "page".into(),
-                title: "DevServer8787".into(),
-                url: "http://127.0.0.1:8787/projection".into(),
-                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/2".into(),
-            },
-            CdpTarget {
-                id: "3".into(),
-                target_type: "page".into(),
-                title: "DevServer8789".into(),
-                url: "http://127.0.0.1:8789/".into(),
-                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/3".into(),
-            },
-            CdpTarget {
-                id: "4".into(),
-                target_type: "page".into(),
-                title: "DevTools".into(),
-                url: "devtools://devtools/bundled/inspector.html".into(),
-                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/4".into(),
-            },
-            CdpTarget {
-                id: "5".into(),
-                target_type: "page".into(),
-                title: "Workbench".into(),
-                url: "vscode-file://vscode-app/workbench.html".into(),
-                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/5".into(),
-            },
+            page("1", "Antigravity", "https://127.0.0.1:53265/"),
+            page("2", "DevServer8787", "http://127.0.0.1:8787/projection"),
+            page("3", "DevServerWorkbench", "http://127.0.0.1:8789/workbench"),
+            page("4", "DevTools", "devtools://devtools/bundled/inspector.html"),
+            page("5", "Workbench", "vscode-file://vscode-app/workbench.html"),
+            page("6", "Extension", "vscode-file://vscode-app/extensions/gallery.html"),
+            page("7", "AnonymousLoopback", "https://127.0.0.1:9999/settings"),
         ];
 
-        let filtered = filter_antigravity_pages(targets);
+        let filtered = filter_supported_pages(targets.clone(), None);
         let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
         assert_eq!(ids, vec!["1", "5"]);
+
+        // A port-file hint identifies the concrete VS Code-family host.
+        assert_eq!(
+            classify_target(&targets[4], Some(HostKind::Cursor)),
+            Some(HostKind::Cursor)
+        );
+        assert_eq!(
+            classify_target(&targets[0], Some(HostKind::Antigravity)),
+            Some(HostKind::Antigravity)
+        );
+        assert_eq!(
+            classify_target(&targets[2], Some(HostKind::Antigravity)),
+            None
+        );
+    }
+
+    #[test]
+    fn derives_host_from_port_file_paths() {
+        let host = |p: &str| HostKind::from_port_file(Path::new(p));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Antigravity/DevToolsActivePort"), Some(HostKind::Antigravity));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Code/DevToolsActivePort"), Some(HostKind::VsCode));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Cursor/DevToolsActivePort"), Some(HostKind::Cursor));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Windsurf/DevToolsActivePort"), Some(HostKind::Windsurf));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Kiro/DevToolsActivePort"), Some(HostKind::Kiro));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Trae/DevToolsActivePort"), Some(HostKind::Trae));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/VSCodium/DevToolsActivePort"), Some(HostKind::VSCodium));
+        assert_eq!(host("C:/Users/me/AppData/Roaming/Claude/DevToolsActivePort"), Some(HostKind::Claude));
+        assert_eq!(host("C:/tmp/DevToolsActivePort"), None);
     }
 
     #[test]

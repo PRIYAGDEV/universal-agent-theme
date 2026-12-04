@@ -172,9 +172,15 @@ fn run_cli() -> Result<ExitCode, String> {
                 eprintln!("[verify] FAIL: Detected :has() selector in injected style.");
                 return Ok(ExitCode::from(1));
             }
+            let ports = outcome
+                .ports
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
             println!(
-                "[verify] PASS: {}/{} page(s) themed on CDP port {} with zero live blur and zero :has().",
-                outcome.themed_count, outcome.total_count, outcome.port
+                "[verify] PASS: {}/{} page(s) themed on CDP port(s) {} with zero live blur and zero :has().",
+                outcome.themed_count, outcome.total_count, ports
             );
             Ok(ExitCode::SUCCESS)
         }

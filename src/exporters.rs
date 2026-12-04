@@ -152,6 +152,183 @@ fn build_windows_terminal_scheme(t: &PresetTokens) -> Value {
     }
 }
 
+fn theme_slug(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut pending_dash = false;
+    for ch in name.chars() {
+        let c = ch.to_ascii_lowercase();
+        if c.is_ascii_alphanumeric() {
+            if pending_dash && !out.is_empty() {
+                out.push('-');
+            }
+            pending_dash = false;
+            out.push(c);
+        } else {
+            pending_dash = true;
+        }
+    }
+    if out.is_empty() {
+        "agent-theme".to_string()
+    } else {
+        out
+    }
+}
+
+/// Oh My Posh / omp (the coding-agent CLI) theme JSON. Custom themes live in
+/// `<agentDir>/themes/<name>.json` and every color token below is required by its schema.
+fn build_omp_theme(t: &PresetTokens) -> Value {
+    let slug = theme_slug(&t.name);
+    let (
+        ink, muted, dim, line, surface, deep, success, error, warning, violet, sky,
+    ) = if t.is_light {
+        (
+            "#0f172a", "#475569", "#64748b", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#15803d",
+            "#be123c", "#b45309", "#7c3aed", "#0369a1",
+        )
+    } else {
+        (
+            "#f8fafc", "#b9aec4", "#7a6b86", "#3f3350", "#190f22", "#120b16", "#7fe0b0",
+            "#ff6b8a", "#ffd166", "#c4a7ff", "#8ec5ff",
+        )
+    };
+
+    json!({
+        "name": slug,
+        "colors": {
+            "accent": t.primary,
+            "border": line,
+            "borderAccent": t.primary,
+            "borderMuted": surface,
+            "success": success,
+            "error": error,
+            "warning": warning,
+            "muted": muted,
+            "dim": dim,
+            "text": ink,
+            "thinkingText": muted,
+
+            "selectedBg": surface,
+            "userMessageBg": deep,
+            "customMessageBg": surface,
+            "toolPendingBg": deep,
+            "toolSuccessBg": if t.is_light { "#dcfce7" } else { "#14261f" },
+            "toolErrorBg": if t.is_light { "#ffe4e6" } else { "#2a1420" },
+            "statusLineBg": t.bg_hex,
+
+            "userMessageText": ink,
+            "customMessageText": ink,
+            "customMessageLabel": t.secondary,
+            "toolTitle": ink,
+            "toolOutput": muted,
+            "assistantMessageText": ink,
+
+            "mdHeading": t.primary,
+            "mdLink": sky,
+            "mdLinkUrl": t.secondary,
+            "mdCode": ink,
+            "mdCodeBlock": ink,
+            "mdCodeBlockBorder": line,
+            "mdQuote": muted,
+            "mdQuoteBorder": t.secondary,
+            "mdHr": line,
+            "mdListBullet": t.primary,
+
+            "toolDiffAdded": success,
+            "toolDiffRemoved": error,
+            "toolDiffContext": muted,
+
+            "syntaxComment": dim,
+            "syntaxKeyword": t.primary,
+            "syntaxFunction": sky,
+            "syntaxVariable": ink,
+            "syntaxString": success,
+            "syntaxNumber": warning,
+            "syntaxType": violet,
+            "syntaxOperator": sky,
+            "syntaxPunctuation": muted,
+
+            "thinkingOff": line,
+            "thinkingMinimal": dim,
+            "thinkingLow": sky,
+            "thinkingMedium": t.secondary,
+            "thinkingHigh": violet,
+            "thinkingXhigh": t.primary,
+            "thinkingMax": error,
+
+            "bashMode": sky,
+            "pythonMode": violet,
+            "btwMode": t.primary,
+
+            "statusLineSep": line,
+            "statusLineModel": violet,
+            "statusLinePath": t.secondary,
+            "statusLineGitClean": success,
+            "statusLineGitDirty": warning,
+            "statusLineContext": sky,
+            "statusLineSpend": sky,
+            "statusLineStaged": success,
+            "statusLineDirty": warning,
+            "statusLineUntracked": error,
+            "statusLineOutput": ink,
+            "statusLineCost": warning,
+            "statusLineSubagents": t.primary
+        },
+        "terminal": {
+            "background": t.bg_hex,
+            "foreground": ink,
+            "ansi": [
+                t.bg_hex, t.primary, success, warning, t.secondary, violet, sky, ink,
+                dim, t.primary, success, warning, sky, violet, sky, ink
+            ]
+        },
+        "export": {
+            "pageBg": t.bg_hex,
+            "cardBg": surface,
+            "infoBg": surface
+        }
+    })
+}
+
+fn omp_custom_themes_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("PI_CODING_AGENT_DIR") {
+        return Some(PathBuf::from(dir).join("themes"));
+    }
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(|home| PathBuf::from(home).join(".omp").join("agent").join("themes"))
+}
+
+fn apply_omp(theme: &Value, slug: &str) -> Vec<String> {
+    let mut applied = Vec::new();
+    let Some(dir) = omp_custom_themes_dir() else {
+        return applied;
+    };
+    if fs::create_dir_all(&dir).is_err() {
+        return applied;
+    }
+    let path = dir.join(format!("{slug}.json"));
+    let Ok(body) = serde_json::to_string_pretty(theme) else {
+        return applied;
+    };
+    if fs::write(&path, body).is_err() {
+        return applied;
+    }
+    applied.push(format!("omp theme file ({})", path.display()));
+
+    let exe = if cfg!(windows) { "omp.exe" } else { "omp" };
+    let installed = std::process::Command::new(exe)
+        .args(["config", "set", "theme.dark", slug])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    if installed {
+        applied.push(format!("omp theme.dark = {slug}"));
+    }
+    applied
+}
+
 fn apply_windows_terminal(
     _t: &PresetTokens,
     scheme: &Value,
@@ -526,6 +703,16 @@ Write-Host "[agent-theme] Loaded '{name}' terminal palette ({primary} / {seconda
     let us_path = exports_dir.join("web-ai-theme.user.js");
     fs::write(&us_path, userscript)?;
     generated_files.push(us_path);
+
+    // 7. omp (Oh My Pi) coding-agent CLI theme
+    let omp_theme = build_omp_theme(&t);
+    let omp_slug = theme_slug(&t.name);
+    let omp_path = exports_dir.join("omp-theme.json");
+    fs::write(&omp_path, serde_json::to_string_pretty(&omp_theme)?)?;
+    generated_files.push(omp_path);
+    if apply_live {
+        applied_targets.extend(apply_omp(&omp_theme, &omp_slug));
+    }
 
     Ok(ExportReport {
         preset_name: t.name,

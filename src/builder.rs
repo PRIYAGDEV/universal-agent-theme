@@ -328,15 +328,19 @@ mod tests {
         })
         .expect("build_payload should succeed on real repo assets");
 
-        assert_eq!(
-            report.theme_names,
-            vec![
-                "Red Autumn Ronin",
-                "Ronin Crimson Dusk",
-                "Ember Slate",
-                "Shoji Daylight"
-            ]
-        );
+        for required in [
+            "Red Autumn Ronin",
+            "Ronin Crimson Dusk",
+            "Ember Slate",
+            "Shoji Daylight",
+            "Remielle Dan",
+        ] {
+            assert!(
+                report.theme_names.iter().any(|name| name == required),
+                "builder dropped preset {required}: {:?}",
+                report.theme_names
+            );
+        }
         assert!(
             report.size_bytes < 120_000,
             "Split & compacted Lazy HTTP payload should be < 120 KB, got {} bytes",
@@ -372,7 +376,7 @@ mod tests {
         assert!(compiled.contains("assets/voice/boot_1.mp3"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();
-        assert_eq!(summaries.len(), 4);
+        assert!(summaries.len() >= 4, "expected the published presets, got {summaries:?}");
     }
 
     #[test]

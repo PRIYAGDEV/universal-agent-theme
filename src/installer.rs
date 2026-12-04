@@ -1,5 +1,5 @@
 use crate::builder::{build_payload, BuildOptions};
-use crate::cdp::{cleanup_open_pages, fetch_targets, filter_antigravity_pages};
+use crate::cdp::{cleanup_open_pages, fetch_targets, filter_supported_pages, HostKind};
 use crate::paths::{read_port_info, resolve_daemon_exe, resolve_port_file, AppPaths};
 use crate::sys::{is_pid_alive, process_memory_stats, spawn_detached, terminate_pid};
 use crate::Result;
@@ -203,12 +203,13 @@ pub fn print_status(paths: &AppPaths) {
 
     match read_port_info() {
         Some(info) => {
+            let hint = HostKind::from_port_file(&info.port_file);
             let pages = fetch_targets(info.port, Duration::from_millis(1200))
-                .map(filter_antigravity_pages)
+                .map(|targets| filter_supported_pages(targets, hint))
                 .map(|v| v.len())
                 .unwrap_or(0);
             println!(
-                "Antigravity: CDP port {} active ({} matching page(s)) [{}]",
+                "Agent host:  CDP port {} active ({} matching page(s)) [{}]",
                 info.port,
                 pages,
                 info.port_file.display()

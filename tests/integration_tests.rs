@@ -1,4 +1,4 @@
-use agy_theme::cdp::{evaluate_once, fetch_targets, filter_antigravity_pages, CdpTarget};
+use agy_theme::cdp::{evaluate_once, fetch_targets, filter_supported_pages, CdpTarget};
 use agy_theme::config::{read_config, save_config_merge};
 use agy_theme::exporters::export_and_apply;
 use agy_theme::md5::{md5_file_streaming, md5_hex};
@@ -303,7 +303,16 @@ fn media_server_full_http_contract() {
         .as_bytes(),
     );
     assert_eq!(st_opt, 204);
-    assert!(hdr_opt.contains("Access-Control-Allow-Origin: *"));
+    assert!(!hdr_opt.contains("Access-Control-Allow-Origin"));
+    let (st_opt_origin, hdr_opt_origin, _) = http_raw(
+        port,
+        format!(
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1:61234\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_opt_origin, 204);
+    assert!(hdr_opt_origin.contains("Access-Control-Allow-Origin: https://127.0.0.1:61234"));
 
     // 8. POST /upload (Content-Length) + duplicate check
     let vid_payload = b"INTEGRATION_VIDEO_PAYLOAD_ABCDEF";
@@ -466,7 +475,7 @@ fn cdp_filter_and_loopback_evaluate_roundtrip() {
             web_socket_debugger_url: "ws://127.0.0.1:9999/devtools/page/9".into(),
         },
     ];
-    let filtered = filter_antigravity_pages(targets);
+    let filtered = filter_supported_pages(targets, None);
     let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, vec!["agy-https", "agy-wb", "agy-lp"]);
 
@@ -581,7 +590,7 @@ fn config_atomic_merge_and_streaming_md5() {
 }
 
 #[test]
-fn export_and_apply_creates_all_six_target_files() {
+fn export_and_apply_creates_all_seven_target_files() {
     let tmp = TempDirGuard::new("agy_int_export");
     let themes_dir = tmp.path().join("themes");
     fs::create_dir_all(&themes_dir).expect("create temp themes dir");
@@ -614,6 +623,7 @@ fn export_and_apply_creates_all_six_target_files() {
         "starship.toml",
         "powershell_theme.ps1",
         "web-ai-theme.user.js",
+        "omp-theme.json",
     ];
     assert_eq!(report.generated_files.len(), expected.len());
     for name in expected {
