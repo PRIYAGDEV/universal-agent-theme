@@ -154,6 +154,8 @@ fn ide_data_dir_names() -> &'static [&'static str] {
         "Kiro",
         "Trae",
         "Claude",
+        "vibe",
+        "le-chat-desktop",
     ]
 }
 

@@ -369,7 +369,7 @@ foreach ($Dir in $SearchDirs) {{
     Get-ChildItem -Path $Dir -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {{
         try {{
             $Sc = $WshShell.CreateShortcut($_.FullName)
-            if ($Sc.TargetPath -and ($Sc.TargetPath -imatch '\\Antigravity\.exe$')) {{
+            if ($Sc.TargetPath -and ($Sc.TargetPath -imatch '\\(Antigravity|Antigravity IDE|Code|Cursor|Windsurf|Kiro|Trae|Claude|Hermes|ZCode)\.exe$')) {{
                 if ($Sc.Arguments -notmatch '--remote-debugging-port') {{
                     $Sc.Arguments = ("$($Sc.Arguments) --remote-debugging-port=0").Trim()
                     $Sc.Save()
