@@ -107,10 +107,10 @@ fn cli_help_version_and_themes_list() {
     assert!(themes_out.status.success());
     let themes_text = String::from_utf8_lossy(&themes_out.stdout);
     for expected in [
-        "Gemini-chan Live",
-        "Furina Live",
-        "WLOP Cosmic",
-        "Midnight Obsidian",
+        "Red Autumn Ronin",
+        "Ronin Crimson Dusk",
+        "Ember Slate",
+        "Shoji Daylight",
     ] {
         assert!(
             themes_text.contains(expected),
@@ -148,14 +148,12 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
     assert!(!compiled.contains("/*__THEMES_PLACEHOLDER__*/{}"));
     assert!(!compiled.contains("/*__BOOT_ASSETS_PLACEHOLDER__*/{}"));
     assert!(!compiled.contains(r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#));
-    assert!(compiled.contains("data:image/svg+xml,"));
     assert!(!compiled.contains("data:font/woff2;base64,"));
     assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
 
     for rel_asset in [
-        "assets/wlop_cosmic_2k.webp",
-        "assets/wallpapergeminichan.mp4",
-        "assets/furina-bg.mp4",
+        "assets/red-autumn-ronin-poster.webp",
+        "assets/red-autumn-ronin.mp4",
         "assets/voice/tawa_voice1.mp3",
     ] {
         assert!(

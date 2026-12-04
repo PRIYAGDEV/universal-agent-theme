@@ -332,10 +332,9 @@ mod tests {
             report.theme_names,
             vec![
                 "Red Autumn Ronin",
-                "Gemini-chan Live",
-                "Furina Live",
-                "WLOP Cosmic",
-                "Midnight Obsidian"
+                "Ronin Crimson Dusk",
+                "Ember Slate",
+                "Shoji Daylight"
             ]
         );
         assert!(
@@ -366,15 +365,14 @@ mod tests {
         assert!(!compiled.contains(PLACEHOLDER));
         assert!(!compiled.contains(BOOT_ASSETS_PLACEHOLDER));
         assert!(!compiled.contains(BUILD_VER_PLACEHOLDER));
-        assert!(compiled.contains("data:image/svg+xml,"));
         assert!(!compiled.contains("data:font/woff2;base64,"));
         assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
-        assert!(compiled.contains("assets/wlop_cosmic_2k.webp"));
-        assert!(compiled.contains("assets/wallpapergeminichan.mp4"));
+        assert!(compiled.contains("assets/red-autumn-ronin-poster.webp"));
+        assert!(compiled.contains("assets/red-autumn-ronin.mp4"));
         assert!(compiled.contains("assets/voice/tawa_voice1.mp3"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();
-        assert_eq!(summaries.len(), 5);
+        assert_eq!(summaries.len(), 4);
     }
 
     #[test]

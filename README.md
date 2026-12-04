@@ -28,7 +28,7 @@ The system operates on a decoupled two-layer architecture to remain resilient ac
 ## Key Features
 
 - **Separate Static Image & Live Video Modes:** Independently manages uploaded images and videos; automatically saves history when selecting new files, with live previews and per-item deletion from disk.
-- **Included Presets:** `Red Autumn Ronin` (`themes/assets/red-autumn-ronin.mp4`), `Gemini-chan Live` (`themes/assets/wallpapergeminichan.mp4`), `Furina Live` (`themes/assets/furina-bg.mp4`), `WLOP Cosmic`, and `Midnight Obsidian`.
+- **Included Presets:** `Red Autumn Ronin` (`themes/assets/red-autumn-ronin.mp4`), `Ronin Crimson Dusk` (`themes/assets/red-autumn-ronin-poster.webp`), `Ember Slate` (pure-CSS dark obsidian), and `Shoji Daylight` (pure-CSS light glass).
 - **Sketch Reveal Effect:** Extracts edges directly from the current video frame or wallpaper using multi-channel edge detection and curve smoothing.
 - **Boot HUD:** Starfield startup sequence with 4 Arisu-Tawa voice clips, toggleable or replayable from the settings modal.
 - **Custom Greetings:** Edit a list of random greeting lines shown on empty chat screens using offline-bundled Mali handwriting fonts.
