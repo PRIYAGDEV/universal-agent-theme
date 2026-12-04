@@ -250,6 +250,34 @@ fn apply_windows_terminal(
     applied
 }
 
+fn ensure_live_terminal_gif(video_abs: &Path, exports_dir: &Path) -> Option<PathBuf> {
+    let stem = video_abs.file_stem()?.to_string_lossy();
+    let gif_path = exports_dir.join(format!("{stem}.gif"));
+    if gif_path.is_file() {
+        return Some(gif_path);
+    }
+    let status = std::process::Command::new("ffmpeg")
+        .args([
+            "-y",
+            "-i",
+            &video_abs.to_string_lossy(),
+            "-vf",
+            "fps=12,scale=960:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer",
+            "-loop",
+            "0",
+            &gif_path.to_string_lossy(),
+        ])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?;
+    if status.success() && gif_path.is_file() {
+        Some(gif_path)
+    } else {
+        None
+    }
+}
+
 pub fn export_and_apply(
     paths: &AppPaths,
     preset_name: Option<&str>,
@@ -259,7 +287,18 @@ pub fn export_and_apply(
     let exports_dir = paths.dist_dir.join("exports");
     fs::create_dir_all(&exports_dir)?;
 
-    let wallpaper_abs = resolve_abs_asset(paths, &t.wallpaper_rel);
+    let video_abs = resolve_abs_asset(paths, &t.video_rel);
+    let live_gif = if apply_live {
+        video_abs
+            .as_deref()
+            .and_then(|v| ensure_live_terminal_gif(v, &exports_dir))
+    } else {
+        video_abs.as_deref().and_then(|v| {
+            let p = exports_dir.join(format!("{}.gif", v.file_stem()?.to_string_lossy()));
+            if p.is_file() { Some(p) } else { None }
+        })
+    };
+    let wallpaper_abs = live_gif.or_else(|| resolve_abs_asset(paths, &t.wallpaper_rel));
     let mut generated_files = Vec::new();
     let mut applied_targets = Vec::new();
 
